@@ -37,6 +37,11 @@ def tap(label, wait=1.2):
     time.sleep(wait)
 
 
+def expect(label):
+    if not find(label):
+        problems.append(f'expected to see "{label}"')
+
+
 def type_in(digits):
     for d in digits:
         tap(d, 0.2)
@@ -68,7 +73,7 @@ shot('01-start')
 type_in('940'); tap('Next'); type_in('6240'); tap('Next'); tap('Finish', 3)
 shot('02-home')
 swipe(0.3, 0.5); time.sleep(0.12); shot('03-swiping'); time.sleep(1.5); shot('04-swiped')
-tap('Accounts'); tap('Home'); shot('05-home-reset'); swipe(0.3, 0.5); time.sleep(1.5)
+tap('Accounts'); tap('Home'); shot('05-home-reset'); expect('Cash left this week, ₹1,500'); swipe(0.3, 0.5); time.sleep(1.5); expect('ICICI, ₹6,240')
 tap('Accounts')
 tap('Add an account'); shot('06-add-account'); tap('IDFC FIRST'); type_in('2000'); tap('Add account', 2)
 tap('Withdraw cash'); tap('₹1,000'); shot('07-withdraw'); tap('Record withdrawal', 2)
@@ -76,7 +81,7 @@ for amount in ('45', '120', '60', '30', '25', '80'):
     tap('Add a spend', 2); type_in(amount)
     if amount == '45': shot('08-spend')
     tap('Save', 2)
-tap('Home'); time.sleep(5); shot('09-home-full')
+tap('Home'); time.sleep(5); shot('09-home-full'); expect('Cash left this week, ₹1,140')
 swipe(0.3, 0.5); time.sleep(1.5); shot('10-home-swiped')
 swipe(0.35, 0.15); time.sleep(1.5); shot('11-home-scrolled')
 swipe(0.4, 0.8); time.sleep(1.5); shot('12-home-back')
@@ -85,7 +90,7 @@ tap('History'); shot('15-history')
 tap('Home'); tap('Settings'); shot('16-settings'); tap('Edit categories'); shot('17-categories')
 tap('Back'); tap('Dark'); tap('Back'); shot('18-home-dark')
 swipe(0.3, 0.55, 1500); shot('19-dark-swiped'); tap('Insights'); shot('20-insights-dark')
-adb('shell', 'am', 'force-stop', APP); adb('shell', 'monkey', '-p', APP, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(8); shot('21-reopened')
+adb('shell', 'am', 'force-stop', APP); adb('shell', 'monkey', '-p', APP, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(8); shot('21-reopened'); expect('Cash left this week, ₹1,140')
 print('PROBLEMS', problems)
 print(adb('logcat', '-d', '-s', 'ReactNativeJS:*', 'AndroidRuntime:E')[-3000:])
 sys.exit(1 if problems else 0)

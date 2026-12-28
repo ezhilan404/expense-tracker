@@ -1,5 +1,5 @@
-import { Link, router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { Link, router, useIsFocused } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { inRange, monthOf } from '../../rules/dates';
@@ -20,8 +20,7 @@ const Amount = ({ text }: { text: string }) => (
 export default function Home() {
   const { theme, today, accounts, entries, settings } = useApp();
   // A new stack for each visit, so Home always opens on the weekly cash card.
-  const [visit, setVisit] = useState(0);
-  useFocusEffect(useCallback(() => () => setVisit((v) => v + 1), []));
+  const focused = useIsFocused();
   const [atTop, setAtTop] = useState(true);
   const status = weekStatus({ today, entries, accounts, weeklyLimit: settings.weeklyLimit, startedOn: settings.startedOn! });
   const banks = accounts.filter((a) => a.kind === 'bank');
@@ -80,7 +79,7 @@ export default function Home() {
         </View>
 
         <View style={{ marginTop: 14, zIndex: 1 }}>
-          <CardStack key={visit} items={stack} atTop={atTop} />
+          <CardStack key={focused ? 'here' : 'away'} items={stack} atTop={atTop} />
         </View>
 
         {firstTime ? (
