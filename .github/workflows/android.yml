@@ -95,4 +95,10 @@ jobs:
           name: apk
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" wallet.apk --repo "$GITHUB_REPOSITORY" --title "Wallet $GITHUB_REF_NAME" --generate-notes
+        # A release made on GitHub's website already exists here, and only needs the APK.
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" wallet.apk --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$GITHUB_REF_NAME" wallet.apk --repo "$GITHUB_REPOSITORY" --title "Wallet $GITHUB_REF_NAME" --generate-notes
+          fi
