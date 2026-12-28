@@ -57,6 +57,9 @@ def swipe(y1, y2, ms=250):
     adb('shell', 'input', 'swipe', str(w // 2), str(int(h * y1)), str(w // 2), str(int(h * y2)), str(ms))
 
 
+# A slow emulator's own apps can freeze, and their pop-ups would cover ours.
+adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
+adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS')
 adb('install', '-r', sys.argv[1])
 adb('logcat', '-c')
 adb('shell', 'monkey', '-p', APP, '-c', 'android.intent.category.LAUNCHER', '1')
@@ -85,3 +88,4 @@ swipe(0.3, 0.55, 1500); shot('19-dark-swiped'); tap('Insights'); shot('20-insigh
 adb('shell', 'am', 'force-stop', APP); adb('shell', 'monkey', '-p', APP, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(8); shot('21-reopened')
 print('PROBLEMS', problems)
 print(adb('logcat', '-d', '-s', 'ReactNativeJS:*', 'AndroidRuntime:E')[-3000:])
+sys.exit(1 if problems else 0)
