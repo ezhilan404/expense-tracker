@@ -46,7 +46,7 @@ export function Chip({ label, on, onPress, grow }: { label: string; on: boolean;
 
 export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
   const { theme } = useApp();
-  return <Switch value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: fixed.goldFill, false: theme.border }} thumbColor={value ? fixed.onGold : theme.text} />;
+  return <Switch value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: theme.isDark ? '#7A6641' : '#D9BE86', false: theme.border }} thumbColor={value ? (theme.isDark ? fixed.goldFill : theme.gold) : theme.isDark ? theme.muted : theme.surface} />;
 }
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'erase'];

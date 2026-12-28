@@ -91,8 +91,7 @@ tap('Home'); tap('Settings'); tap('Edit categories'); shot('16-categories'); tap
 swipe(0.3, 0.9); time.sleep(1); shot('17-settings-dark')
 
 # A warning at 80%, shown while the app is open
-tap('Back'); tap('Add a spend', 2); type_in('900'); tap('Save', 1); shot('19-warning')
-time.sleep(2)
+tap('Back'); tap('Add a spend', 2); type_in('900'); tap('Save', 2); shot('19-warning')
 notices = lambda: adb('shell', 'dumpsys', 'notification', '--noredact')
 if 'Most of this week' not in notices(): problems.append('no 80% warning')
 
@@ -119,6 +118,9 @@ adb('shell', 'input', 'keyevent', 'BACK'); time.sleep(1)
 if not find('Unlock'): adb('shell', 'input', 'keyevent', 'BACK')
 time.sleep(2); shot('28-locked'); expect('Locked')
 tap('Unlock', 3); adb('shell', 'input', 'text', '1234'); adb('shell', 'input', 'keyevent', 'ENTER'); time.sleep(3); shot('29-unlocked'); expect('Cash left this week, ₹240')
+
+# The icon among the phone's other apps
+adb('shell', 'input', 'keyevent', 'HOME'); time.sleep(2); shot('29b-phone-home'); swipe(0.9, 0.2); time.sleep(3); shot('29c-all-apps')
 
 # Sunday evening arrives while the app is closed
 adb('shell', 'input', 'keyevent', 'HOME'); time.sleep(2); adb('shell', 'am', 'kill', APP)

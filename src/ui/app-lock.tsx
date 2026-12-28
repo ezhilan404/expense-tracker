@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Modal, StyleSheet, View } from 'react-native';
+import { AppState, BackHandler, Image, Modal, StyleSheet, View } from 'react-native';
 
 import { confirmOwner, hasScreenLock } from '../phone/lock';
 import { useApp } from '../state/app-data';
-import { Icon } from './icons';
 import { BigButton, Txt } from './kit';
 
 /** Leaving for less than this, such as to check a bank app, doesn't lock it again. */
@@ -51,7 +50,7 @@ export function AppLock() {
     <Modal visible={on && locked} animationType="none" onRequestClose={() => BackHandler.exitApp()} statusBarTranslucent navigationBarTranslucent>
       <View style={[styles.page, { backgroundColor: theme.background }]}>
         <View style={styles.middle}>
-          <Icon name="lock" color={theme.gold} size={44} weight={1.4} />
+          <Image source={require('../../assets/splash-icon.png')} accessibilityIgnoresInvertColors style={{ width: 96, height: 96 }} />
           <Txt size={22} weight={500} accessibilityRole="header" style={{ marginTop: 14 }}>Locked</Txt>
           <Txt color={theme.muted}>Use your fingerprint or phone PIN.</Txt>
         </View>
