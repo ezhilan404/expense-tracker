@@ -10,12 +10,15 @@ import { Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppDataProvider, useApp } from '../state/app-data';
+import { useNotifications } from '../state/use-notifications';
+import { AppLock } from '../ui/app-lock';
 
 void SplashScreen.preventAutoHideAsync();
 
 function Screens() {
   const { settings, theme } = useApp();
   const ready = settings.startedOn !== null;
+  useNotifications();
 
   useEffect(() => {
     void SplashScreen.hideAsync();
@@ -35,6 +38,7 @@ function Screens() {
           <Stack.Screen name="spend" options={{ animation: 'slide_from_bottom' }} />
         </Stack.Protected>
       </Stack>
+      <AppLock />
     </>
   );
 }

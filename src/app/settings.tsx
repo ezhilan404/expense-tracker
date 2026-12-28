@@ -1,13 +1,18 @@
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Settings as Values } from '../data/store';
+import { shareBackup } from '../phone/files';
+import { confirmOwner, hasScreenLock } from '../phone/lock';
+import { askPermission, openPhoneSettings, permission, type Permission } from '../phone/notifications';
 import { formatRupees } from '../rules/money';
 import { useApp } from '../state/app-data';
+import { RestoreSheet, useRestore } from '../ui/backup';
 import { Icon } from '../ui/icons';
-import { BackBar, Screen, Tap, ToastBar, Txt } from '../ui/kit';
+import { BackBar, Screen, Tap, ToastBar, Toggle, Txt } from '../ui/kit';
+import { dayLabel } from '../ui/labels';
 import { fixed } from '../ui/theme';
 
 const LOOKS: { value: Values['look']; text: string }[] = [
@@ -17,13 +22,49 @@ const LOOKS: { value: Values['look']; text: string }[] = [
 ];
 
 export default function Settings() {
-  const { theme, settings, categories, change, showToast } = useApp();
+  const { theme, today, settings, categories, change, showToast } = useApp();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   const { needsTarget: needs, wantsTarget: wants } = settings;
   const savings = 100 - needs - wants;
   const save = (changes: Partial<Values>) => change((s) => s.saveSettings(changes)).catch(() => showToast({ text: 'That couldn’t be saved. Please try again.' }));
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+  const restore = useRestore();
+
+  // Null until it's known. It can change in the phone's settings, so it's read again on return.
+  const [allowed, setAllowed] = useState<Permission | null>(null);
+  useEffect(() => {
+    const read = () => void permission().then(setAllowed, () => undefined);
+    read();
+    const listener = AppState.addEventListener('change', (state) => state === 'active' && read());
+    return () => listener.remove();
+  }, []);
+  const allow = async () => (allowed === 'ask' ? setAllowed(await askPermission()) : void openPhoneSettings());
+
+  const [busy, setBusy] = useState(false);
+  const backUp = async () => {
+    setBusy(true);
+    const before = settings.lastBackupOn;
+    try {
+      await shareBackup(await change((s) => s.backup(today)));
+      await save({ lastBackupOn: today });
+      // Android never says whether a shared file was really saved.
+      showToast({ text: 'Marked as backed up. Didn’t save the file?', undo: () => save({ lastBackupOn: before }) });
+    } catch {
+      showToast({ text: 'The backup couldn’t be made. Please try again.' });
+    }
+    setBusy(false);
+  };
+
+  const setLock = async (on: boolean) => {
+    if (on && !(await hasScreenLock())) return showToast({ text: 'Set up a PIN or fingerprint in your phone’s settings first.' });
+    if (await confirmOwner(on ? 'Turn on app lock' : 'Turn off app lock')) await save({ appLock: on });
+  };
+
+  const toggle = (key: 'notifyCashLimit' | 'notifyWeeklySummary' | 'notifyUnusual' | 'notifyEvening' | 'notifyBackup', title: string, note: string, last?: boolean) => (
+    <Row title={title} note={note} last={last}><Toggle value={settings[key]} onChange={(on) => void save({ [key]: on })} label={title} /></Row>
+  );
 
   return (
     <Screen>
@@ -52,6 +93,32 @@ export default function Settings() {
           </Row>
         </Group>
 
+        <Group title="Notifications">
+          {allowed !== null && allowed !== 'granted' && (
+            <Row title="Notifications are off" note="Your phone is blocking them for this app">
+              <Tap onPress={() => void allow()} accessibilityLabel="Turn on notifications" style={styles.link}><Txt color={theme.gold}>Turn on</Txt></Tap>
+            </Row>
+          )}
+          {toggle('notifyCashLimit', 'Cash limit warnings', 'At 80% and when it’s all spent')}
+          {toggle('notifyWeeklySummary', 'Weekly summary', 'Sunday, 8:00 PM')}
+          {toggle('notifyUnusual', 'Unusual spending', 'When a category runs well above normal')}
+          {toggle('notifyEvening', 'Evening reminder', '9:30 PM, only if you logged nothing', true)}
+        </Group>
+
+        <Group title="Backup">
+          <Row title="Last backup" note={settings.lastBackupOn ? dayLabel(settings.lastBackupOn, today) : 'Never'}>
+            <Tap onPress={() => void backUp()} disabled={busy} style={[styles.link, busy && { opacity: 0.4 }]}><Txt color={theme.gold}>Back up now</Txt></Tap>
+          </Row>
+          {toggle('notifyBackup', 'Weekly backup reminder', 'Sunday, with your summary')}
+          <Row title="Restore from a backup" note="For a new or reset phone" last>
+            <Tap onPress={() => void restore.pick()} accessibilityLabel="Choose a backup file" style={styles.link}><Txt color={theme.gold}>Choose file</Txt></Tap>
+          </Row>
+        </Group>
+
+        <Group title="Privacy">
+          <Row title="App lock" note="Fingerprint or phone PIN" last><Toggle value={settings.appLock} onChange={(on) => void setLock(on)} label="App lock" /></Row>
+        </Group>
+
         <Group title="Appearance">
           <View style={styles.looks}>
             {LOOKS.map((l) => {
@@ -62,6 +129,7 @@ export default function Settings() {
         </Group>
       </ScrollView>
       <ToastBar bottom={insets.bottom + 20} />
+      <RestoreSheet restore={restore} />
     </Screen>
   );
 }

@@ -6,7 +6,8 @@ import { weekOf } from '../rules/dates';
 import { formatRupees, parseRupees } from '../rules/money';
 import { limitFor } from '../rules/week';
 import { useApp } from '../state/app-data';
-import { BigButton, Chip, Keypad, Screen, Tap, Txt } from '../ui/kit';
+import { RestoreSheet, useRestore } from '../ui/backup';
+import { BigButton, Chip, Keypad, Screen, Tap, ToastBar, Txt } from '../ui/kit';
 import { BANKS, cards, fixed } from '../ui/theme';
 
 const QUESTIONS = [
@@ -24,6 +25,8 @@ export default function Start() {
   const [bank, setBank] = useState(BANKS[0]);
   const [noBank, setNoBank] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const restore = useRestore();
 
   const room = height - insets.top - insets.bottom;
   const small = room < 740;
@@ -70,6 +73,7 @@ export default function Start() {
           <View style={styles.side}>{step > 0 && <Tap onPress={() => setStep(step - 1)} style={styles.link}><Txt color={theme.muted}>Back</Txt></Tap>}</View>
           <Txt size={14} color={theme.muted}>{step + 1} of 3</Txt>
           <View style={[styles.side, { alignItems: 'flex-end' }]}>
+            {step === 0 && <Tap onPress={() => void restore.pick()} accessibilityLabel="Restore from a backup" style={styles.link}><Txt color={theme.gold}>Restore</Txt></Tap>}
             {step === 1 && <Tap onPress={() => { setNoBank(true); setStep(2); }} style={styles.link}><Txt color={theme.gold}>No bank</Txt></Tap>}
           </View>
         </View>
@@ -108,6 +112,8 @@ export default function Start() {
           <BigButton label={step === 2 ? 'Finish' : 'Next'} onPress={next} disabled={!valid || saving} />
         </View>
       </View>
+      <ToastBar bottom={Math.max(insets.bottom, 16) + 68} />
+      <RestoreSheet restore={restore} />
     </Screen>
   );
 }

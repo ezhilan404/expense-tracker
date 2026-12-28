@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Switch, Text, View, type PressableProps, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useApp } from '../state/app-data';
@@ -42,6 +42,11 @@ export function Chip({ label, on, onPress, grow }: { label: string; on: boolean;
       <Txt size={14} color={on ? fixed.onGold : theme.text} numberOfLines={1}>{label}</Txt>
     </Tap>
   );
+}
+
+export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  const { theme } = useApp();
+  return <Switch value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: fixed.goldFill, false: theme.border }} thumbColor={value ? fixed.onGold : theme.text} />;
 }
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'erase'];

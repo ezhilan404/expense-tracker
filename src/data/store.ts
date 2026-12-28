@@ -3,6 +3,7 @@ import { DEFAULT_CATEGORIES, UNLOGGED } from '../rules/categories';
 import type { Day, Range } from '../rules/dates';
 import type { Paise } from '../rules/money';
 import type { Account, Category, Entry, Label } from '../rules/types';
+import { BACKUP_FORMAT, TABLES, type Backup, type Row, type TableName } from './backup';
 import type { Db, Param } from './db';
 
 export type Settings = {
@@ -86,6 +87,28 @@ export class Store {
         [key, JSON.stringify(value), this.now()],
       );
     }
+  }
+
+  // Backup
+
+  async backup(today: Day): Promise<Backup> {
+    const read = (table: TableName) => this.db.getAllAsync<Row>(`SELECT ${Object.keys(TABLES[table]).join(', ')} FROM ${table}`, []);
+    return { app: 'expense-tracker', format: BACKUP_FORMAT, madeOn: today, accounts: await read('accounts'), categories: await read('categories'), entries: await read('entries'), settings: await read('settings') };
+  }
+
+  /** Replaces everything in the app. If any row is refused, the database goes back to how it was. */
+  async restore(backup: Backup): Promise<void> {
+    const { appLock } = await this.settings();
+    await this.db.withTransactionAsync(async () => {
+      for (const table of ['entries', 'categories', 'accounts', 'settings'] as const) await this.db.runAsync(`DELETE FROM ${table}`, []);
+      for (const table of ['accounts', 'categories', 'entries', 'settings'] as const) {
+        const columns = Object.keys(TABLES[table]);
+        const sql = `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`;
+        for (const row of backup[table]) await this.db.runAsync(sql, columns.map((c) => row[c]));
+      }
+      // The lock belongs to this phone, not to the file.
+      await this.writeSettings({ appLock, lastBackupOn: backup.madeOn });
+    });
   }
 
   // First launch

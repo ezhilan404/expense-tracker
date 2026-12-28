@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { StyleSheet, Switch, TextInput, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import type { Store } from '../data/store';
 import { formatRupees, parseRupees } from '../rules/money';
 import { useApp } from '../state/app-data';
-import { BigButton, Chip, Keypad, Sheet, Txt } from './kit';
-import { BANKS, fixed } from './theme';
+import { BigButton, Chip, Keypad, Sheet, Toggle, Txt } from './kit';
+import { BANKS } from './theme';
 
 export type SheetName = { kind: 'withdraw' | 'move' | 'receive' | 'add' } | { kind: 'fix'; accountId: string };
 
@@ -163,11 +163,6 @@ function AddBank({ onClose }: { onClose: () => void }) {
       />
     </Sheet>
   );
-}
-
-export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
-  const { theme } = useApp();
-  return <Switch value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: fixed.goldFill, false: theme.border }} thumbColor={value ? fixed.onGold : theme.text} />;
 }
 
 export function AccountSheet({ sheet, onClose }: { sheet: SheetName | null; onClose: () => void }) {
