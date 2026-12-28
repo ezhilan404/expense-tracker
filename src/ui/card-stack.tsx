@@ -1,5 +1,4 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, Extrapolation, interpolate, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -100,20 +99,6 @@ export function CardStack({ items, atTop }: { items: StackCard[]; atTop: boolean
   const [current, setCurrent] = useState(0);
   const count = items.length;
   const motion: Motion = { front, drag, settle, count };
-
-  // Home always opens on the weekly cash card.
-  useFocusEffect(
-    useCallback(
-      () => () => {
-        front.value = 0;
-        drag.value = 0;
-        settle.value = 1;
-        moving.value = false;
-        setCurrent(0);
-      },
-      [front, drag, settle, moving],
-    ),
-  );
 
   const sendToBack = (velocity: number) => {
     'worklet';

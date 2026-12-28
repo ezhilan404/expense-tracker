@@ -1,4 +1,5 @@
 # Opens the app on a real Android emulator and walks through it. Runs for check/ branches, or by hand.
+# Pictures of each screen are printed in the log as SHOT lines.
 name: Phone check
 on:
   push:
@@ -10,14 +11,8 @@ jobs:
   walk:
     runs-on: ubuntu-latest
     timeout-minutes: 50
-    strategy:
-      fail-fast: false
-      matrix:
-        code: [main, branch]
     steps:
       - uses: actions/checkout@v7
-      - if: matrix.code == 'main'
-        run: git fetch --depth 1 origin main && git checkout FETCH_HEAD -- src
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v6
