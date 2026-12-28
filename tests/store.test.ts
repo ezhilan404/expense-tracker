@@ -124,6 +124,17 @@ describe('a second bank', () => {
   });
 });
 
+it('keeps a spend from before setup out of the balance, but in the history', async () => {
+  const before = await balances();
+  const [cash] = await store.accounts();
+  await store.addSpend({ amount: rs(300), day: '2027-01-15', accountId: cash.id, categoryId: 'food', label: 'need' });
+  expect(await balances()).toEqual(before);
+  expect(await store.entries()).toHaveLength(1);
+  const id = (await store.entries())[0].id;
+  await store.editSpend(id, { amount: rs(300), day: THU, accountId: cash.id, categoryId: 'food', label: 'need', name: '' });
+  expect((await balances())[0]).toBe(before[0] - 300);
+});
+
 describe('database', () => {
   it('keeps data when the app opens again', async () => {
     await lunch();

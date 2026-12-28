@@ -50,7 +50,7 @@ export type NewTransfer = { amount: Paise; day: Day; fromId: string; toId: strin
 export type BillDetails = Omit<Bill, 'id' | 'anchor'>;
 export type EntryFilter = { search?: string; categoryId?: string; accountKind?: 'cash' | 'bank'; label?: Label; range?: Range };
 
-type AccountRow = { id: string; name: string; kind: Account['kind']; color: string; is_savings: number; opening: number; checked_on: string | null };
+type AccountRow = { id: string; name: string; kind: Account['kind']; color: string; is_savings: number; opening: number; opened_on: string | null; checked_on: string | null };
 type CategoryRow = { id: string; name: string; icon: string; label: Label; is_fixed: number; position: number };
 type EntryRow = {
   id: string; type: Entry['type']; amount: number; day: string; account_id: string; to_account_id: string | null;
@@ -59,7 +59,7 @@ type EntryRow = {
 };
 type BillRow = { id: string; name: string; amount: number; amount_changes: number; category_id: string; account_id: string; every: Every; due: string; anchor: number };
 
-const toAccount = (r: AccountRow): Account => ({ id: r.id, name: r.name, kind: r.kind, color: r.color, isSavings: !!r.is_savings, opening: r.opening, checkedOn: r.checked_on });
+const toAccount = (r: AccountRow): Account => ({ id: r.id, name: r.name, kind: r.kind, color: r.color, isSavings: !!r.is_savings, opening: r.opening, openedOn: r.opened_on, checkedOn: r.checked_on });
 const toCategory = (r: CategoryRow): Category => ({ id: r.id, name: r.name, icon: r.icon, label: r.label, isFixed: !!r.is_fixed, position: r.position });
 const toEntry = (r: EntryRow): Entry => ({
   id: r.id, type: r.type, amount: r.amount, day: r.day, accountId: r.account_id, toAccountId: r.to_account_id,
@@ -118,6 +118,8 @@ export class Store {
         const sql = `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`;
         for (const row of backup[table]) await this.db.runAsync(sql, columns.map((c) => row[c]));
       }
+      // Backups from before format 3 don't say when an account was added.
+      await this.db.runAsync(`UPDATE accounts SET opened_on = (SELECT trim(value, '"') FROM settings WHERE key = 'startedOn') WHERE opened_on IS NULL`, []);
       // These belong to this phone, not to the file.
       await this.writeSettings({ appLock, askedToNotify, lastBackupOn: backup.madeOn });
     });
@@ -161,9 +163,9 @@ export class Store {
   private async insertAccount(a: { name: string; kind: Account['kind']; color: string; isSavings: boolean; opening: Paise; today: Day }): Promise<string> {
     const id = this.newId();
     await this.db.runAsync(
-      `INSERT INTO accounts (id, name, kind, color, is_savings, opening, checked_on, position, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM accounts), ?)`,
-      [id, a.name, a.kind, a.color, a.isSavings ? 1 : 0, a.opening, a.today, this.now()],
+      `INSERT INTO accounts (id, name, kind, color, is_savings, opening, checked_on, opened_on, position, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM accounts), ?)`,
+      [id, a.name, a.kind, a.color, a.isSavings ? 1 : 0, a.opening, a.today, a.today, this.now()],
     );
     return id;
   }

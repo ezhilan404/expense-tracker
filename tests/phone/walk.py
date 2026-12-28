@@ -115,6 +115,13 @@ if find('Mark Rent as paid'): problems.append('Rent still due')
 tap('Mark Power as paid', 2); shot('36-ask-amount'); tap('Close')
 tap('Accounts', 2); expect('₹1,240'); tap('Bills and subscriptions', 2); shot('37-bills-after'); tap('Back')
 tap('Add a spend', 2); type_in('60'); tap('UPI'); tap('Save', 2)  # everyday food by UPI counts too
+# A forgotten cash spend from last week: kept in History, but this week and the wallet stay the same
+old = tomorrow - datetime.timedelta(days=8)
+tap('Add a spend', 2); type_in('50'); tap('Cash'); tap('Date: Today. Change it', 2); shot('37b-pick-date')
+if old.month != (tomorrow - datetime.timedelta(days=1)).month: tap('Earlier month')
+tap(f'{old:%a} {old.day} {old:%b}', 2); shot('37c-date-picked'); tap('Save', 2)
+tap('Home', 5); expect('Spent this week, ₹1,320'); tap('Accounts', 2); expect('₹680')
+tap('History', 2); shot('37d-history'); expect(f'{old:%a} {old.day} {old:%b}')
 tap('Insights', 2); tap('Week'); shot('38-week'); tap('Month'); shot('38b-month'); tap('Home')
 
 # The widget: placed from Settings, swiped, and its + used

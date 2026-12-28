@@ -77,10 +77,12 @@ export function forecast(entries: Entry[], categories: Category[], today: Day, s
   const isFixed = (e: Entry) => e.billId !== null || (e.categoryId !== null && fixed.has(e.categoryId));
   const soFar = spendsIn(entries, { from: month.from, to: today });
 
-  const firstDay = startedOn > month.from ? startedOn : month.from;
+  const everyday = soFar.filter((e) => !isFixed(e));
+  const start = everyday.reduce((first, e) => (e.day < first ? e.day : first), startedOn);
+  const firstDay = start > month.from ? start : month.from;
   const daysUsed = Math.max(1, daysBetween(firstDay, today) + 1);
   const daysToGo = daysBetween(today, month.to);
-  const perDay = Math.round(total(soFar.filter((e) => !isFixed(e))) / daysUsed);
+  const perDay = Math.round(total(everyday) / daysUsed);
 
   const known = new Set([...soFar.filter(isFixed), ...bills].map((e) => e.categoryId));
   const lastMonth = spendsIn(entries, monthOf(addDays(month.from, -1)));

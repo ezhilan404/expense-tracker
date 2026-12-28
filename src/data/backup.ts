@@ -2,14 +2,14 @@
  * A backup is one readable JSON file with every row in the database. Restoring checks all of it
  * before touching anything on the phone.
  */
-export const BACKUP_FORMAT = 2;
+export const BACKUP_FORMAT = 3;
 
 type Kind = 'text' | 'text?' | 'number' | 'number?';
 export type Row = Record<string, string | number | null>;
 
 /** The only columns that are saved and restored, so a changed file can't add anything else. */
 export const TABLES = {
-  accounts: { id: 'text', name: 'text', kind: 'text', color: 'text', is_savings: 'number', opening: 'number', checked_on: 'text?', position: 'number', updated_at: 'number', deleted_at: 'number?' },
+  accounts: { id: 'text', name: 'text', kind: 'text', color: 'text', is_savings: 'number', opening: 'number', checked_on: 'text?', position: 'number', updated_at: 'number', deleted_at: 'number?', opened_on: 'text?' },
   categories: { id: 'text', name: 'text', icon: 'text', label: 'text', is_fixed: 'number', position: 'number', updated_at: 'number', deleted_at: 'number?' },
   bills: {
     id: 'text', name: 'text', amount: 'number', amount_changes: 'number', category_id: 'text', account_id: 'text', every: 'text', due: 'text', anchor: 'number',

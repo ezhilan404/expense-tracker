@@ -86,7 +86,7 @@ export function WeekInsights() {
             const short = weekdayName(day).slice(0, 3);
             return (
               <View key={day} style={styles.barColumn} accessible accessibilityLabel={future ? `${weekdayName(day)}, ${whole(value)} to spend` : `${weekdayName(day)}, ${whole(cash)} in cash, ${whole(spent - cash)} by UPI`}>
-                {(value > 0 || !future) && day >= startedOn && <Txt size={12} color={future ? theme.muted : theme.text} numberOfLines={1} maxFontSizeMultiplier={1}>{Math.round(value / 100).toLocaleString('en-IN')}</Txt>}
+                {(value > 0 || !future) && day >= status.firstDay && <Txt size={12} color={future ? theme.muted : theme.text} numberOfLines={1} maxFontSizeMultiplier={1}>{Math.round(value / 100).toLocaleString('en-IN')}</Txt>}
                 {future || !spent ? (
                   <View style={[{ width: '100%', height: Math.max(value ? 4 : 2, (value / top) * 100), borderRadius: Math.min(6, 2 + (value / top) * 20) }, !future ? { backgroundColor: theme.line } : value > 0 && { borderWidth: 1.5, borderStyle: 'dashed', borderColor: theme.border }]} />
                 ) : (
@@ -110,7 +110,7 @@ export function WeekInsights() {
       )}
 
       <Section title="Left of your limit" side={status.left < 0 ? `${whole(-status.left)} over` : `${whole(status.left)} of ${whole(status.limit)}`}>
-        <CashLine status={status} startedOn={startedOn} />
+        <CashLine status={status} />
       </Section>
 
       {changes.length > 0 && (
@@ -130,11 +130,11 @@ export function WeekInsights() {
   );
 }
 
-function CashLine({ status, startedOn }: { status: WeekStatus; startedOn: string }) {
+function CashLine({ status }: { status: WeekStatus }) {
   const { theme, today } = useApp();
   const [width, setWidth] = useState(0);
   const H = 116;
-  const first = startedOn > status.week.from ? daysBetween(status.week.from, startedOn) : 0;
+  const first = daysBetween(status.week.from, status.firstDay);
   const now = daysBetween(status.week.from, today);
   const x = (edge: number) => (edge / 7) * width;
   const y = (left: Paise) => 8 + (1 - Math.max(0, Math.min(1, status.limit ? left / status.limit : 0))) * (H - 16);

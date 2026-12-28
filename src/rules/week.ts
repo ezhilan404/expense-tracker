@@ -13,6 +13,8 @@ export function everydaySpends(entries: Entry[], categories: Category[]): Entry[
 
 export type WeekStatus = {
   week: Range;
+  /** The first day that counts: Monday, or later in the week the app was set up. */
+  firstDay: Day;
   limit: Paise;
   spent: Paise;
   /** Can go below zero when the limit is passed. */
@@ -58,17 +60,21 @@ export function weekStatus(input: {
     const own = spends.filter((e) => e.day === day);
     return { day, spent: total(own), cash: total(own.filter((e) => cash.has(e.accountId))) };
   });
-  const limit = limitFor(week.from, weeklyLimit, startedOn);
+  // Adding a spend from before the app was set up brings those days back into the first week.
+  const earliest = days.find((d) => d.spent > 0)?.day ?? startedOn;
+  const start = earliest < startedOn ? earliest : startedOn;
+  const firstDay = start > week.from ? start : week.from;
+  const limit = limitFor(week.from, weeklyLimit, start);
   const spent = days.reduce((sum, d) => sum + d.spent, 0);
   const left = limit - spent;
   const remaining = daysLeft(week, today);
 
   // The pace only counts days since the app was in use.
-  const firstDay = startedOn > week.from ? startedOn : week.from;
   const daysUsed = Math.max(1, daysLeft({ from: firstDay, to: today }, firstDay));
 
   return {
     week,
+    firstDay,
     limit,
     spent,
     left,

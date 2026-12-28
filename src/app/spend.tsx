@@ -1,14 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Keyboard, Modal, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Keyboard, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { UNLOGGED } from '../rules/categories';
-import { addDays, daysBetween } from '../rules/dates';
 import { usualSpends } from '../rules/insights';
 import { formatRupees, parseRupees } from '../rules/money';
 import type { Category } from '../rules/types';
 import { useApp } from '../state/app-data';
+import { Calendar } from '../ui/calendar';
 import { Icon } from '../ui/icons';
 import { BigButton, Keypad, Screen, Tap, ToastBar, Txt } from '../ui/kit';
 import { dayLabel, LABELS, NEXT_LABEL } from '../ui/labels';
@@ -75,16 +75,13 @@ export default function Spend() {
     }
   };
 
-  // Spends from before the first launch are already part of the starting balances.
-  const dayCount = Math.min(60, daysBetween(settings.startedOn!, today)) + 1;
-
   return (
     <Screen style={{ paddingBottom: Math.max(insets.bottom, 16) }}>
       <View style={styles.page}>
         <View style={styles.bar}>
           <Tap onPress={close} accessibilityLabel="Close" style={styles.close}><Icon name="close" color={theme.text} size={22} /></Tap>
           <Txt size={17} weight={500} accessibilityRole="header">{editing ? 'Edit spend' : 'Add spend'}</Txt>
-          <Tap onPress={() => setPickingDay(true)} accessibilityLabel={`Date: ${dayLabel(day, today)}. Change it`} style={styles.date}><Txt color={theme.gold}>{dayLabel(day, today)}</Txt></Tap>
+          <Tap onPress={() => { Keyboard.dismiss(); setPickingDay(true); }} accessibilityLabel={`Date: ${dayLabel(day, today)}. Change it`} style={styles.date}><Txt color={theme.gold}>{dayLabel(day, today)}</Txt></Tap>
         </View>
 
         <Txt size={small ? 54 : 66} weight={500} color={amount ? theme.text : theme.muted} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1} accessibilityLiveRegion="polite" style={{ textAlign: 'center', letterSpacing: -2, lineHeight: small ? 66 : 82 }}>
@@ -148,19 +145,12 @@ export default function Spend() {
       </View>
       <ToastBar bottom={Math.max(insets.bottom, 16) + 68} />
 
-      <Modal visible={pickingDay} transparent animationType="fade" onRequestClose={() => setPickingDay(false)}>
-        <Tap accessibilityLabel="Close the date list" onPress={() => setPickingDay(false)} style={styles.scrim} />
-        <View style={[styles.sheet, { backgroundColor: theme.surface, paddingBottom: Math.max(insets.bottom, 16) }]}>
-          <Txt size={20} weight={500} accessibilityRole="header" style={{ paddingHorizontal: 22, paddingBottom: 6 }}>When was it?</Txt>
-          <ScrollView>
-            {Array.from({ length: dayCount }, (_, i) => addDays(today, -i)).map((d) => (
-              <Tap key={d} onPress={() => { setDay(d); setPickingDay(false); }} accessibilityState={{ selected: d === day }} style={styles.day}>
-                <Txt size={16} color={d === day ? theme.gold : theme.text}>{dayLabel(d, today)}</Txt>
-              </Tap>
-            ))}
-          </ScrollView>
-        </View>
-      </Modal>
+      {pickingDay && (
+        <Calendar
+          title="When was it?" value={day} until={today} onPick={setDay} onClose={() => setPickingDay(false)}
+          note={`Spends from before ${dayLabel(settings.startedOn!, today).replace('Today', 'today').replace('Yesterday', 'yesterday')} don’t change your balances, because the balances you entered already included them.`}
+        />
+      )}
     </Screen>
   );
 }
@@ -179,7 +169,4 @@ const styles = StyleSheet.create({
   tile: { width: '23.2%', borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 4 },
   usual: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   usualButton: { flex: 1, height: 44, borderRadius: 22, borderWidth: 1, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
-  scrim: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.6)' },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '60%', borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 22 },
-  day: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 22 },
 });

@@ -74,6 +74,11 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE entries ADD COLUMN bill_id TEXT REFERENCES bills (id);
   ALTER TABLE entries ADD COLUMN bill_due TEXT;
   `,
+  // Setting values are JSON, so the day is stored with quotes around it.
+  `
+  ALTER TABLE accounts ADD COLUMN opened_on TEXT;
+  UPDATE accounts SET opened_on = (SELECT trim(value, '"') FROM settings WHERE key = 'startedOn');
+  `,
 ];
 
 export async function migrate(db: Db): Promise<void> {

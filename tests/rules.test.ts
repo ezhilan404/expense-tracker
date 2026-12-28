@@ -86,6 +86,10 @@ describe('weekly limit', () => {
     expect(limitFor('2027-01-25', rs(1500), THU)).toBe(rs(1500));
     expect(status([spend(THU, 100)], THU, THU)).toMatchObject({ limit: rs(860), left: rs(760), perDay: rs(190), leftAtThisPace: rs(460) });
   });
+  it('gives those days back when an earlier spend is added', () => {
+    expect(status([spend(TUE, 200), spend(THU, 100)], THU, THU)).toMatchObject({ firstDay: TUE, limit: rs(1290), spent: rs(300), left: rs(990) });
+    expect(status([spend('2027-01-10', 200)], THU, THU)).toMatchObject({ firstDay: THU, limit: rs(860), spent: 0 });
+  });
   it('never suggests a negative daily amount', () => {
     expect(status([spend(MON, 1700)])).toMatchObject({ left: -rs(200), perDay: 0 });
   });

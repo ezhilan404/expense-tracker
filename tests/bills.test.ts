@@ -116,19 +116,20 @@ describe('paying', () => {
 
     const { bills: _, ...old } = file;
     const oldEntries = file.entries.map(({ bill_id: _a, bill_due: _b, ...e }) => e);
-    await fresh.restore(readBackup(JSON.stringify({ ...old, format: 1, entries: oldEntries })));
+    await fresh.restore(readBackup(JSON.stringify({ ...old, format: 1, entries: oldEntries, accounts: file.accounts.map(({ opened_on: _c, ...a }) => a) })));
     expect(await fresh.bills()).toEqual([]);
     expect(await fresh.entries()).toHaveLength(1);
+    expect((await fresh.accounts())[0].openedOn).toBe(THU);
   });
 });
 
 it('updates the app without losing what was logged before bills existed', async () => {
   const db = memoryDb();
   await db.execAsync(MIGRATIONS[0]);
-  await db.execAsync("PRAGMA user_version = 1; INSERT INTO accounts VALUES ('w', 'Wallet', 'cash', 'green', 0, 94000, NULL, 0, 1, NULL); INSERT INTO categories VALUES ('food', 'Food', 'food', 'need', 0, 0, 1, NULL); INSERT INTO entries VALUES ('e1', 'spend', 4500, '2027-01-21', 'w', NULL, 'food', 'need', 'Lunch', 'manual', 1, 1, NULL);");
+  await db.execAsync("PRAGMA user_version = 1; INSERT INTO accounts VALUES ('w', 'Wallet', 'cash', 'green', 0, 94000, NULL, 0, 1, NULL); INSERT INTO categories VALUES ('food', 'Food', 'food', 'need', 0, 0, 1, NULL); INSERT INTO entries VALUES ('e1', 'spend', 4500, '2027-01-21', 'w', NULL, 'food', 'need', 'Lunch', 'manual', 1, 1, NULL); INSERT INTO settings VALUES ('startedOn', '\"2027-01-20\"', 1);");
   await migrate(db);
   const store = new Store(db, () => 'x');
   expect(await store.entries()).toMatchObject([{ id: 'e1', amount: 4500, billId: null }]);
-  expect((await store.balances())[0].balance).toBe(89500);
+  expect((await store.balances())[0]).toMatchObject({ balance: 89500, openedOn: '2027-01-20' });
   expect(await store.bills()).toEqual([]);
 });

@@ -103,7 +103,7 @@ export default function BillScreen() {
       </KeyboardAvoidingView>
       <ToastBar bottom={Math.max(insets.bottom, 16) + 76} />
 
-      {picking === 'due' && <Calendar title="When is it due next?" value={due < today ? today : due} onPick={setDue} onClose={() => setPicking(null)} />}
+      {picking === 'due' && <Calendar title="When is it due next?" value={due < today ? today : due} from={today} onPick={setDue} onClose={() => setPicking(null)} />}
       {picking === 'category' && <Pick title="Category" options={choices} value={categoryId} onPick={setCategory} onClose={() => setPicking(null)} />}
       {picking === 'account' && <Pick title="Paid from" options={accounts} value={accountId} onPick={setAccount} onClose={() => setPicking(null)} />}
     </Screen>

@@ -11,6 +11,8 @@ export type Account = {
   /** Money moved into a savings account counts towards Savings. */
   isSavings: boolean;
   opening: Paise;
+  /** The day the opening balance was entered. Anything dated before it is already part of that balance. */
+  openedOn: Day | null;
   checkedOn: Day | null;
 };
 

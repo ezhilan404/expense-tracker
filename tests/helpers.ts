@@ -35,7 +35,7 @@ export async function newStore() {
   return { db, store: new Store(db, () => `id${++id}`, () => ++clock) };
 }
 
-export const wallet: Account = { id: 'w', name: 'Wallet', kind: 'cash', color: 'green', isSavings: false, opening: 0, checkedOn: null };
+export const wallet: Account = { id: 'w', name: 'Wallet', kind: 'cash', color: 'green', isSavings: false, opening: 0, openedOn: null, checkedOn: null };
 export const icici: Account = { ...wallet, id: 'i', name: 'ICICI', kind: 'bank' };
 export const idfc: Account = { ...icici, id: 's', name: 'IDFC FIRST', isSavings: true };
 
