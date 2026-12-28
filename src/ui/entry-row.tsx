@@ -6,10 +6,12 @@ import type { Entry } from '../rules/types';
 import { useApp } from '../state/app-data';
 import { Icon } from './icons';
 import { Tap, Txt } from './kit';
+import { useTapUnlessSwiped } from './swipe-to-delete';
 
 /** One line in Home and History. Tapping a spend opens it for editing. */
 export function EntryRow({ entry }: { entry: Entry }) {
   const { theme, categories, accounts } = useApp();
+  const edit = useTapUnlessSwiped(() => router.push({ pathname: '/spend', params: { id: entry.id } }));
   const account = accounts.find((a) => a.id === entry.accountId);
   const line = { borderBottomColor: theme.line, backgroundColor: theme.background };
 
@@ -30,7 +32,7 @@ export function EntryRow({ entry }: { entry: Entry }) {
   const title = entry.name || category?.name || 'Spend';
   return (
     <Tap
-      onPress={() => router.push({ pathname: '/spend', params: { id: entry.id } })}
+      onPress={edit}
       accessibilityLabel={`${title}, ${formatRupees(entry.amount)}, ${category?.name}, ${paid}`}
       accessibilityHint="Opens it to edit"
       style={[styles.row, line]}

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { SectionList, StyleSheet, TextInput, View } from 'react-native';
-import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import type { EntryFilter } from '../../data/store';
 import { formatRupees } from '../../rules/money';
@@ -10,6 +9,7 @@ import { EntryRow } from '../../ui/entry-row';
 import { Icon } from '../../ui/icons';
 import { Chip, Screen, Tap, Txt } from '../../ui/kit';
 import { dayLabel, LABELS } from '../../ui/labels';
+import { SwipeToDelete } from '../../ui/swipe-to-delete';
 import { fixed } from '../../ui/theme';
 
 type FilterKey = 'categoryId' | 'accountKind' | 'label';
@@ -21,6 +21,10 @@ export default function History() {
   const [filter, setFilter] = useState<EntryFilter>({});
   const [open, setOpen] = useState<FilterKey | null>(null);
   const [rows, setRows] = useState<Entry[]>(entries);
+  /** The entry Undo just brought back, so its row opens smoothly. */
+  const [restored, setRestored] = useState<string | null>(null);
+  /** Changes after a failed delete, so the row that slid away is drawn again. */
+  const [attempt, setAttempt] = useState(0);
   const active = !!(filter.search?.trim() || filter.categoryId || filter.accountKind || filter.label);
 
   // Runs again when the filter or the data changes. A slower, older search never replaces a newer one.
@@ -38,17 +42,31 @@ export default function History() {
     return [...byDay].map(([day, data]) => ({ day, data }));
   }, [rows]);
 
-  const filters: { key: FilterKey; name: string; options: { value: string; text: string }[] }[] = [
-    { key: 'categoryId', name: 'Category', options: categories.map((c) => ({ value: c.id, text: c.name })) },
-    { key: 'accountKind', name: 'Cash or UPI', options: [{ value: 'cash', text: 'Cash' }, { value: 'bank', text: 'UPI' }] },
-    { key: 'label', name: 'Need or want', options: Object.entries(LABELS).map(([value, text]) => ({ value, text })) },
+  // NWS is needs, wants, savings. Mode is how it was paid.
+  const filters: { key: FilterKey; name: string; spoken: string; options: { value: string; text: string }[] }[] = [
+    { key: 'label', name: 'NWS', spoken: 'Needs, wants, savings', options: Object.entries(LABELS).map(([value, text]) => ({ value, text })) },
+    { key: 'categoryId', name: 'Category', spoken: 'Category', options: categories.map((c) => ({ value: c.id, text: c.name })) },
+    { key: 'accountKind', name: 'Mode', spoken: 'Payment mode', options: [{ value: 'cash', text: 'Cash' }, { value: 'bank', text: 'UPI' }] },
   ];
   const opened = filters.find((f) => f.key === open);
 
   const remove = async (entry: Entry) => {
     const name = entry.name || categories.find((c) => c.id === entry.categoryId)?.name || 'entry';
-    await change((s) => s.deleteEntry(entry.id));
-    showToast({ text: `Deleted ${name}, ${formatRupees(entry.amount)}`, undo: () => change((s) => s.undoDelete(entry.id)) });
+    setRestored(null);
+    try {
+      await change((s) => s.deleteEntry(entry.id));
+    } catch {
+      setAttempt((n) => n + 1);
+      showToast({ text: 'That couldn’t be deleted. Please try again.' });
+      return;
+    }
+    showToast({
+      text: `Deleted ${name}, ${formatRupees(entry.amount)}`,
+      undo: () => {
+        setRestored(entry.id);
+        return change((s) => s.undoDelete(entry.id));
+      },
+    });
   };
 
   return (
@@ -63,8 +81,8 @@ export default function History() {
           {filters.map((f) => {
             const chosen = f.options.find((o) => o.value === filter[f.key]);
             return (
-              <Tap key={f.key} onPress={() => setOpen(open === f.key ? null : f.key)} accessibilityState={{ expanded: open === f.key }} style={[styles.filter, { borderColor: chosen || open === f.key ? theme.gold : theme.border }, chosen && { backgroundColor: fixed.goldFill, borderColor: fixed.goldFill }]}>
-                <Txt size={13} color={chosen ? fixed.onGold : theme.text} numberOfLines={1}>{chosen?.text ?? f.name}</Txt>
+              <Tap key={f.key} onPress={() => setOpen(open === f.key ? null : f.key)} accessibilityLabel={chosen ? `${f.spoken}: ${chosen.text}` : f.spoken} accessibilityState={{ expanded: open === f.key }} style={[styles.filter, { borderColor: chosen || open === f.key ? theme.gold : theme.border }, chosen && { backgroundColor: fixed.goldFill, borderColor: fixed.goldFill }]}>
+                <Txt size={14} color={chosen ? fixed.onGold : theme.text} maxFontSizeMultiplier={1.15}>{chosen?.text ?? f.name}</Txt>
               </Tap>
             );
           })}
@@ -99,17 +117,11 @@ export default function History() {
           </View>
         )}
         renderItem={({ item }) => (
-          <Swipeable
-            friction={1.5}
-            rightThreshold={70}
-            overshootRight={false}
-            onSwipeableOpen={() => void remove(item)}
-            renderRightActions={() => <View style={styles.delete}><Txt size={14} weight={500} color={fixed.white}>Delete</Txt></View>}
-          >
+          <SwipeToDelete key={attempt} onDelete={() => void remove(item)} appear={item.id === restored}>
             <View accessibilityActions={[{ name: 'delete', label: 'Delete' }]} onAccessibilityAction={() => void remove(item)}>
               <EntryRow entry={item} />
             </View>
-          </Swipeable>
+          </SwipeToDelete>
         )}
         ListEmptyComponent={
           <Txt color={theme.muted} style={styles.empty}>{active ? 'No spends match. Try another word or clear the filters.' : 'Nothing here yet. Tap + to log your first spend.'}</Txt>
@@ -123,12 +135,11 @@ const styles = StyleSheet.create({
   top: { paddingHorizontal: 22, paddingTop: 14, paddingBottom: 8, gap: 12 },
   search: { height: 48, borderRadius: 16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
   input: { flex: 1, minWidth: 0, height: 48, padding: 0, fontFamily: 'Poppins_400Regular', fontSize: 15 },
-  filters: { flexDirection: 'row', gap: 8 },
-  filter: { flexGrow: 1, flexShrink: 1, height: 44, borderRadius: 22, borderWidth: 1, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  filter: { flexGrow: 1, flexShrink: 0, height: 44, borderRadius: 22, borderWidth: 1, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 12, borderRadius: 18 },
   found: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   clear: { height: 44, justifyContent: 'center' },
   day: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingTop: 14, paddingBottom: 4 },
-  delete: { width: 96, marginVertical: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: fixed.delete },
   empty: { textAlign: 'center', paddingVertical: 56, paddingHorizontal: 20 },
 });
