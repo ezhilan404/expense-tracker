@@ -1,0 +1,38 @@
+name: Signing check
+on:
+  push:
+    branches: ['check/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Make a throwaway key with the real script
+        shell: powershell
+        run: |
+          $PSVersionTable.PSVersion.ToString()
+          $line = "`$password = Read-Host 'Choose a password (12 or more letters and numbers)' -AsSecureString"
+          $script = Get-Content docs/make-signing-key.ps1 -Raw
+          if (-not $script.Contains($line)) { throw 'line not found' }
+          $script = $script.Replace($line, "`$password = ConvertTo-SecureString 'throwaway12345' -AsPlainText -Force")
+          Invoke-Expression $script
+          Get-ChildItem "$HOME\Wallet key"
+          "left in store: $(@(Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq 'CN=Wallet').Count)"
+          Get-Clipboard | Set-Content -Encoding ascii secret.txt
+          "secret length: $((Get-Content secret.txt -Raw).Length)"
+          Invoke-Expression $script
+      - name: Sign the last APK the way the build does
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNING_PASSWORD: throwaway12345
+        run: |
+          gh run download 52261313057 -R "$GITHUB_REPOSITORY" -n apk -D apk
+          SIGNING_KEY=$(cat secret.txt)
+          echo "$SIGNING_KEY" | base64 --decode > signing.p12
+          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner.bat | sort -V | tail -1)
+          "$signer" sign --ks signing.p12 --ks-type PKCS12 --ks-pass env:SIGNING_PASSWORD --out signed.apk apk/*.apk
+          "$signer" verify --print-certs signed.apk

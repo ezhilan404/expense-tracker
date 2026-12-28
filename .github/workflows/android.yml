@@ -66,16 +66,16 @@ jobs:
               exit 1
             fi
             echo '::warning::Test build only: the SIGNING_KEY secret is missing.'
-            cp "$built" out/expense-tracker-test.apk
+            cp "$built" out/wallet-test.apk
             exit 0
           fi
           key="$RUNNER_TEMP/signing.p12"
           trap 'rm -f "$key"' EXIT
           echo "$SIGNING_KEY" | base64 --decode > "$key"
           signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$signer" sign --ks "$key" --ks-type PKCS12 --ks-pass env:SIGNING_PASSWORD --out out/expense-tracker.apk "$built"
+          "$signer" sign --ks "$key" --ks-type PKCS12 --ks-pass env:SIGNING_PASSWORD --out out/wallet.apk "$built"
           rm -f out/*.idsig
-          "$signer" verify out/expense-tracker.apk
+          "$signer" verify --print-certs out/wallet.apk
 
       - uses: actions/upload-artifact@v7
         with:
@@ -95,4 +95,4 @@ jobs:
           name: apk
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" expense-tracker.apk --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" wallet.apk --repo "$GITHUB_REPOSITORY" --title "Wallet $GITHUB_REF_NAME" --generate-notes
