@@ -39,3 +39,15 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# never share: signing keys, backups and bank statements
+*.keystore
+*.pfx
+/private/
+*.apk
+*.aab
+*.db
+*.csv
+*.xls
+*.xlsx
+*.pdf
