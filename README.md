@@ -2,11 +2,13 @@
 
 A private expense tracker for Android, built around a weekly cash limit. Your data stays on your phone: the app has no internet permission and no account.
 
-**Status:** in progress. The database and money rules are done and tested. The screens are next.
+**Status:** in progress. First launch, Home, Add spend and History work. Accounts, Insights, Settings, notifications and statement import are next.
 
 ## How it's organised
 
 - `src/rules`: the money rules, such as weekly limits, forecasts and comparisons. Plain functions with no screens or database.
+- `src/app`: one file per screen.
+- `src/ui`, `src/state`: shared pieces of the screens, and the data they show.
 - `src/data`: the database on the phone. Only this folder contains SQL.
 - `tests`: checks for both.
 

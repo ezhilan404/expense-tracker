@@ -29,7 +29,19 @@
       "android"
     ],
     "plugins": [
-      "expo-sqlite"
-    ]
+      "expo-router",
+      "expo-font",
+      "expo-sqlite",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0A0D0C",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 120
+        }
+      ],
+      "expo-system-ui"
+    ],
+    "scheme": "expensetracker"
   }
 }
