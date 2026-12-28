@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { StyleSheet, View } from 'react-native';
+import { GestureDetector, usePanGesture, type NativeGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, Extrapolation, interpolate, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -24,22 +24,25 @@ const HEIGHT = 208;
 const PEEK = 60;
 const PEEK_MORE = 12;
 
-type Motion = { front: SharedValue<number>; drag: SharedValue<number>; settle: SharedValue<number>; width: number; count: number };
+type Motion = { front: SharedValue<number>; drag: SharedValue<number>; settle: SharedValue<number>; count: number };
+
+/** How far down the front card travels before it's gone. */
+const EXIT = HEIGHT * 0.85;
 
 /** How far the front card has been swiped away, from 0 to 1. */
-const progress = (drag: number, width: number) => {
+const progress = (drag: number) => {
   'worklet';
-  return Math.min(1, Math.abs(drag) / (width * 0.6));
+  return Math.min(1, Math.max(0, drag) / EXIT);
 };
 
 function Card({ card, index, motion }: { card: StackCard; index: number; motion: Motion }) {
-  const { front, drag, settle, width, count } = motion;
+  const { front, drag, settle, count } = motion;
   const colors = cards[card.color] ?? cards.slate;
 
   // 0 is the front card, 1 the one behind it. While the front card leaves, the others move up smoothly.
   const depth = useDerivedValue(() => {
     const place = (index - front.value + count) % count;
-    return place === 0 ? 0 : place - progress(drag.value, width);
+    return place === 0 ? 0 : place - progress(drag.value);
   });
 
   const body = useAnimatedStyle(() => {
@@ -47,14 +50,15 @@ function Card({ card, index, motion }: { card: StackCard; index: number; motion:
     const d = depth.value;
     // The card that just left comes back quietly at the end of the stack.
     const returning = place === count - 1 && count > 1 ? settle.value : 1;
+    const leaving = place === 0 ? progress(drag.value) : 0;
+    const lift = interpolate(d, [0, 1, 2], [0, PEEK, PEEK + PEEK_MORE], Extrapolation.CLAMP);
     return {
       zIndex: count - place,
-      opacity: interpolate(d, [2, 3], [1, 0], Extrapolation.CLAMP) * returning,
+      // The front card fades near the end of its way down, so it never lands on the list below.
+      opacity: interpolate(d, [2, 3], [1, 0], Extrapolation.CLAMP) * returning * interpolate(leaving, [0.45, 1], [1, 0], Extrapolation.CLAMP),
       transform: [
-        { translateX: place === 0 ? drag.value : 0 },
-        { translateY: -interpolate(d, [0, 1, 2], [0, PEEK, PEEK + PEEK_MORE], Extrapolation.CLAMP) + (1 - returning) * 24 },
-        { rotateZ: `${place === 0 ? (drag.value / width) * 5 : 0}deg` },
-        { scale: interpolate(d, [0, 1, 2], [1, 0.945, 0.89], Extrapolation.CLAMP) },
+        { translateY: (place === 0 ? drag.value : 0) - lift + (1 - returning) * 24 },
+        { scale: interpolate(d, [0, 1, 2], [1, 0.945, 0.89], Extrapolation.CLAMP) * (1 - leaving * 0.06) },
       ],
     };
   });
@@ -74,26 +78,28 @@ function Card({ card, index, motion }: { card: StackCard; index: number; motion:
   );
 }
 
-function Dot({ index, motion, color }: { index: number; motion: Motion; color: string }) {
-  const { front, drag, width, count } = motion;
+function Dot({ index, motion }: { index: number; motion: Motion }) {
+  const { front, drag, count } = motion;
   const style = useAnimatedStyle(() => {
-    const p = progress(drag.value, width);
+    const p = progress(drag.value);
     const on = index === front.value ? 1 - p : index === (front.value + 1) % count ? p : 0;
-    return { width: 6 + on * 12, opacity: 0.35 + on * 0.65 };
+    return { height: 6 + on * 12, opacity: 0.35 + on * 0.65 };
   });
-  return <Animated.View style={[styles.dot, { backgroundColor: color }, style]} />;
+  return <Animated.View style={[styles.dot, style]} />;
 }
 
-/** The wallet: swipe the front card away in either direction and the next account comes forward. */
-export function CardStack({ items, dotColor }: { items: StackCard[]; dotColor: string }) {
-  const { width } = useWindowDimensions();
+/**
+ * The wallet: swipe the front card down and the next account comes forward.
+ * Swiping up still scrolls the page, and so does swiping down until the page is back at the top.
+ */
+export function CardStack({ items, scroll, atTop }: { items: StackCard[]; scroll: NativeGesture; atTop: boolean }) {
   const front = useSharedValue(0);
   const drag = useSharedValue(0);
   const settle = useSharedValue(1);
   const moving = useSharedValue(false);
   const [current, setCurrent] = useState(0);
   const count = items.length;
-  const motion: Motion = { front, drag, settle, width, count };
+  const motion: Motion = { front, drag, settle, count };
 
   // Home always opens on the weekly cash card.
   useFocusEffect(
@@ -109,36 +115,36 @@ export function CardStack({ items, dotColor }: { items: StackCard[]; dotColor: s
     ),
   );
 
-  const sendToBack = (direction: number, velocity: number) => {
+  const sendToBack = (velocity: number) => {
     'worklet';
     moving.value = true;
-    const target = direction * width * 1.1;
-    const remaining = Math.abs(target - drag.value);
-    const duration = Math.max(160, Math.min(300, (remaining / Math.max(900, Math.abs(velocity))) * 1000));
-    drag.value = withTiming(target, { duration, easing: Easing.out(Easing.cubic) }, (finished) => {
+    const duration = Math.max(150, Math.min(280, ((EXIT - drag.value) / Math.max(700, velocity)) * 1000));
+    drag.value = withTiming(EXIT, { duration, easing: Easing.out(Easing.quad) }, (finished) => {
       if (!finished) return;
       front.value = (front.value + 1) % count;
       drag.value = 0;
       settle.value = 0;
-      settle.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
+      settle.value = withTiming(1, { duration: 240, easing: Easing.out(Easing.cubic) });
       moving.value = false;
       scheduleOnRN(setCurrent, front.value);
     });
   };
 
   const pan = usePanGesture({
-    enabled: count > 1,
-    activeOffsetX: [-12, 12],
-    failOffsetY: [-14, 14],
+    enabled: count > 1 && atTop,
+    activeOffsetY: [-10_000, 10],
+    failOffsetY: [-8, 10_000],
+    failOffsetX: [-24, 24],
+    block: scroll,
     onUpdate: (e) => {
       'worklet';
-      if (!moving.value) drag.value = e.translationX;
+      if (!moving.value) drag.value = Math.max(0, Math.min(EXIT, e.translationY));
     },
     onDeactivate: (e) => {
       'worklet';
       if (moving.value) return;
-      const flung = Math.abs(e.velocityX) > 600 && Math.sign(e.velocityX) === Math.sign(e.translationX);
-      if (!e.canceled && (flung || Math.abs(e.translationX) > width * 0.28)) sendToBack(Math.sign(e.translationX) || 1, e.velocityX);
+      const flung = e.velocityY > 500 && e.translationY > 20;
+      if (!e.canceled && (flung || e.translationY > EXIT * 0.38)) sendToBack(e.velocityY);
       else drag.value = withSpring(0, { damping: 26, stiffness: 260, overshootClamping: true });
     },
   });
@@ -151,7 +157,7 @@ export function CardStack({ items, dotColor }: { items: StackCard[]; dotColor: s
         <View
           accessible
           accessibilityLabel={`${shown.title}, ${shown.amount}`}
-          accessibilityHint={count > 1 ? 'Swipe to see your other accounts' : undefined}
+          accessibilityHint={count > 1 ? 'Swipe down to see your other accounts' : undefined}
           accessibilityActions={count > 1 ? [{ name: 'increment', label: 'Next account' }] : undefined}
           accessibilityRole={count > 1 ? 'adjustable' : undefined}
           onAccessibilityAction={() => {
@@ -161,13 +167,13 @@ export function CardStack({ items, dotColor }: { items: StackCard[]; dotColor: s
           style={{ height: HEIGHT + lift, paddingTop: lift }}
         >
           {items.map((card, i) => <Card key={card.id} card={card} index={i} motion={motion} />)}
+          {count > 1 && (
+            <View pointerEvents="none" style={styles.dots}>
+              {items.map((card, i) => <Dot key={card.id} index={i} motion={motion} />)}
+            </View>
+          )}
         </View>
       </GestureDetector>
-      {count > 1 && (
-        <View style={styles.dots} importantForAccessibility="no-hide-descendants">
-          {items.map((card, i) => <Dot key={card.id} index={i} motion={motion} color={dotColor} />)}
-        </View>
-      )}
     </View>
   );
 }
@@ -175,6 +181,6 @@ export function CardStack({ items, dotColor }: { items: StackCard[]; dotColor: s
 const styles = StyleSheet.create({
   card: { position: 'absolute', left: 0, right: 0, bottom: 0, height: HEIGHT, borderRadius: 24, borderWidth: 1, paddingHorizontal: 21, paddingTop: 15, paddingBottom: 18, transformOrigin: 'top' },
   top: { height: 30, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 14 },
-  dot: { height: 6, borderRadius: 3 },
+  dots: { position: 'absolute', right: 9, bottom: 0, height: HEIGHT, justifyContent: 'center', gap: 5, zIndex: 100 },
+  dot: { width: 5, borderRadius: 3, backgroundColor: fixed.goldFill },
 });

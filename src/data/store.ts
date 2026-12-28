@@ -156,6 +156,36 @@ export class Store {
     return rows.map(toCategory);
   }
 
+  async setCategoryLabel(id: string, label: Label): Promise<void> {
+    await this.db.runAsync('UPDATE categories SET label = ?, updated_at = ? WHERE id = ?', [label, this.now(), id]);
+  }
+
+  /** Swaps a category with the one above it. The first 7 show on the Add spend screen. */
+  async moveCategoryUp(id: string): Promise<void> {
+    // Unlogged never shows in the list, so it mustn't take a turn.
+    const all = (await this.categories()).filter((c) => c.id !== UNLOGGED);
+    const i = all.findIndex((c) => c.id === id);
+    if (i < 1) return;
+    const [above, moved] = [all[i - 1], all[i]];
+    await this.db.withTransactionAsync(async () => {
+      for (const [category, position] of [[moved, above.position], [above, moved.position]] as const) {
+        await this.db.runAsync('UPDATE categories SET position = ?, updated_at = ? WHERE id = ?', [position, this.now(), category.id]);
+      }
+    });
+  }
+
+  async addCategory(name: string, label: Label): Promise<string> {
+    const clean = name.trim();
+    if (!clean) throw new Error('Give the category a name.');
+    if ((await this.categories()).some((c) => c.name.toLowerCase() === clean.toLowerCase())) throw new Error(`You already have ${clean}.`);
+    const id = this.newId();
+    await this.db.runAsync(
+      'INSERT INTO categories (id, name, icon, label, is_fixed, position, updated_at) VALUES (?, ?, ?, ?, 0, (SELECT MAX(position) + 1 FROM categories), ?)',
+      [id, clean, 'tag', label, this.now()],
+    );
+    return id;
+  }
+
   // Entries
 
   addSpend(s: NewSpend): Promise<string> {

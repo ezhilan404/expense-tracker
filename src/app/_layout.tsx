@@ -30,6 +30,8 @@ function Screens() {
         </Stack.Protected>
         <Stack.Protected guard={ready}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="settings" />
+          <Stack.Screen name="categories" />
           <Stack.Screen name="spend" options={{ animation: 'slide_from_bottom' }} />
         </Stack.Protected>
       </Stack>

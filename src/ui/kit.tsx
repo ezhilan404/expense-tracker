@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useApp } from '../state/app-data';
@@ -84,6 +84,37 @@ export function Screen({ children, style }: { children: ReactNode; style?: Style
   return <View style={[{ flex: 1, backgroundColor: theme.background, paddingTop: insets.top }, style]}>{children}</View>;
 }
 
+/** A panel that slides up from the bottom, with a title and a close button. */
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const { theme } = useApp();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 0, 0, 0.6)' }}>
+        <Pressable accessible={false} importantForAccessibility="no" onPress={onClose} style={{ flex: 1 }} />
+        <View style={[styles.sheet, { backgroundColor: theme.isDark ? '#171D1A' : theme.background, paddingBottom: Math.max(insets.bottom, 16) + 4 }]}>
+          <View style={styles.sheetTop}>
+            <Txt size={20} weight={500} accessibilityRole="header">{title}</Txt>
+            <Tap onPress={onClose} accessibilityLabel="Close" style={styles.sheetClose}><Icon name="close" color={theme.text} size={22} /></Tap>
+          </View>
+          {children}
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+/** Title bar for screens opened on top of the tabs. */
+export function BackBar({ title, onBack }: { title: string; onBack: () => void }) {
+  const { theme } = useApp();
+  return (
+    <View style={styles.backBar}>
+      <Tap onPress={onBack} accessibilityLabel="Back" style={styles.back}><Icon name="back" color={theme.text} weight={1.9} /></Tap>
+      <Txt size={24} weight={500} accessibilityRole="header">{title}</Txt>
+    </View>
+  );
+}
+
 export function ToastBar({ bottom }: { bottom: number }) {
   const { toast, showToast, theme } = useApp();
   if (!toast) return null;
@@ -106,6 +137,11 @@ const styles = StyleSheet.create({
   chip: { height: 44, borderRadius: 22, paddingHorizontal: 15, alignItems: 'center', justifyContent: 'center' },
   keypad: { flexDirection: 'row', flexWrap: 'wrap' },
   key: { width: '33.33%', alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+  sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 22, paddingTop: 14, gap: 12 },
+  sheetTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  sheetClose: { width: 48, height: 48, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
+  backBar: { height: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 22 },
+  back: { width: 48, height: 48, marginLeft: -14, alignItems: 'center', justifyContent: 'center' },
   toast: { position: 'absolute', left: 22, right: 22, minHeight: 52, borderRadius: 16, flexDirection: 'row', alignItems: 'center', paddingLeft: 18 },
   toastAction: { minHeight: 52, paddingHorizontal: 18, justifyContent: 'center' },
 });

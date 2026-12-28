@@ -1,5 +1,7 @@
-import { Link } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Link, router } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { GestureDetector, ScrollView, useNativeGesture } from 'react-native-gesture-handler';
 
 import { inRange, monthOf } from '../../rules/dates';
 import { formatRupees } from '../../rules/money';
@@ -7,6 +9,7 @@ import { weekStatus } from '../../rules/week';
 import { useApp } from '../../state/app-data';
 import { CardStack, type StackCard } from '../../ui/card-stack';
 import { EntryRow } from '../../ui/entry-row';
+import { Icon } from '../../ui/icons';
 import { Screen, Tap, Txt } from '../../ui/kit';
 import { weekdayName } from '../../ui/labels';
 import { cards, fixed } from '../../ui/theme';
@@ -17,6 +20,8 @@ const Amount = ({ text }: { text: string }) => (
 
 export default function Home() {
   const { theme, today, accounts, entries, settings } = useApp();
+  const scroll = useNativeGesture({});
+  const [atTop, setAtTop] = useState(true);
   const status = weekStatus({ today, entries, accounts, weeklyLimit: settings.weeklyLimit, startedOn: settings.startedOn! });
   const banks = accounts.filter((a) => a.kind === 'bank');
   const over = status.left < 0;
@@ -67,13 +72,15 @@ export default function Home() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 22, paddingBottom: 24 }}>
+      <GestureDetector gesture={scroll}>
+      <ScrollView onScroll={(e) => setAtTop(e.nativeEvent.contentOffset.y < 4)} scrollEventThrottle={16} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 22, paddingBottom: 24 }}>
         <View style={styles.header}>
           <Txt size={18} weight={500} accessibilityRole="header">{weekdayName(today)}</Txt>
+          <Tap onPress={() => router.push('/settings')} accessibilityLabel="Settings" style={[styles.settings, { backgroundColor: theme.surface, borderColor: theme.line }]}><Icon name="settings" color={theme.text} size={20} /></Tap>
         </View>
 
-        <View style={{ marginTop: 14 }}>
-          <CardStack items={stack} dotColor={theme.gold} />
+        <View style={{ marginTop: 14, zIndex: 1 }}>
+          <CardStack items={stack} scroll={scroll} atTop={atTop} />
         </View>
 
         {firstTime ? (
@@ -93,11 +100,13 @@ export default function Home() {
           </View>
         )}
       </ScrollView>
+      </GestureDetector>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  settings: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   header: { height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   amount: { lineHeight: 76, letterSpacing: -2, marginTop: 2 },
   track: { height: 5, borderRadius: 3, backgroundColor: '#2C6B56', marginTop: 'auto' },

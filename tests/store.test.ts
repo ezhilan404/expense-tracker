@@ -91,6 +91,39 @@ describe('fixing a balance', () => {
   });
 });
 
+describe('categories', () => {
+  const names = async () => (await store.categories()).map((c) => c.name);
+  it('moves one up, and leaves the first where it is', async () => {
+    await store.moveCategoryUp('rent');
+    expect((await names()).slice(5, 8)).toEqual(['Shopping', 'Rent', 'Fun']);
+    await store.moveCategoryUp('food');
+    expect((await names())[0]).toBe('Food');
+  });
+  it('changes the default label without touching old spends', async () => {
+    await lunch();
+    await store.setCategoryLabel('food', 'want');
+    expect((await store.categories())[0].label).toBe('want');
+    expect((await store.entries())[0].label).toBe('need');
+  });
+  it('adds one, but never the same name twice', async () => {
+    const id = await store.addCategory(' Gym ', 'want');
+    expect((await store.categories()).at(-1)).toMatchObject({ id, name: 'Gym', label: 'want', isFixed: false });
+    await store.moveCategoryUp(id);
+    expect((await names()).indexOf('Gym')).toBeLessThan((await names()).indexOf('Education'));
+    await expect(store.addCategory('gym', 'need')).rejects.toThrow('already have');
+    await expect(store.addCategory('  ', 'need')).rejects.toThrow('name');
+  });
+});
+
+describe('a second bank', () => {
+  it('counts money moved to savings', async () => {
+    const savings = await store.addBank({ name: 'IDFC FIRST', color: 'plum', isSavings: true, balance: 0, today: THU });
+    await store.addTransfer({ amount: rs(1000), day: THU, fromId: bankId, toId: savings });
+    expect(await balances()).toEqual([940, 5240, 1000]);
+    expect((await store.accounts())[2]).toMatchObject({ isSavings: true, color: 'plum' });
+  });
+});
+
 describe('database', () => {
   it('keeps data when the app opens again', async () => {
     await lunch();
