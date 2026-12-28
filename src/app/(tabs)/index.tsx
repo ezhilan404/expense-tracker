@@ -1,7 +1,6 @@
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { GestureDetector, ScrollView, useNativeGesture } from 'react-native-gesture-handler';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { inRange, monthOf } from '../../rules/dates';
 import { formatRupees } from '../../rules/money';
@@ -20,7 +19,6 @@ const Amount = ({ text }: { text: string }) => (
 
 export default function Home() {
   const { theme, today, accounts, entries, settings } = useApp();
-  const scroll = useNativeGesture({});
   const [atTop, setAtTop] = useState(true);
   const status = weekStatus({ today, entries, accounts, weeklyLimit: settings.weeklyLimit, startedOn: settings.startedOn! });
   const banks = accounts.filter((a) => a.kind === 'bank');
@@ -72,7 +70,6 @@ export default function Home() {
 
   return (
     <Screen>
-      <GestureDetector gesture={scroll}>
       <ScrollView onScroll={(e) => setAtTop(e.nativeEvent.contentOffset.y < 4)} scrollEventThrottle={16} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 22, paddingBottom: 24 }}>
         <View style={styles.header}>
           <Txt size={18} weight={500} accessibilityRole="header">{weekdayName(today)}</Txt>
@@ -80,7 +77,7 @@ export default function Home() {
         </View>
 
         <View style={{ marginTop: 14, zIndex: 1 }}>
-          <CardStack items={stack} scroll={scroll} atTop={atTop} />
+          <CardStack items={stack} atTop={atTop} />
         </View>
 
         {firstTime ? (
@@ -100,7 +97,6 @@ export default function Home() {
           </View>
         )}
       </ScrollView>
-      </GestureDetector>
     </Screen>
   );
 }

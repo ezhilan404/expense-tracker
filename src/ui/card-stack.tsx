@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { GestureDetector, usePanGesture, type NativeGesture } from 'react-native-gesture-handler';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, Extrapolation, interpolate, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -92,7 +92,7 @@ function Dot({ index, motion }: { index: number; motion: Motion }) {
  * The wallet: swipe the front card down and the next account comes forward.
  * Swiping up still scrolls the page, and so does swiping down until the page is back at the top.
  */
-export function CardStack({ items, scroll, atTop }: { items: StackCard[]; scroll: NativeGesture; atTop: boolean }) {
+export function CardStack({ items, atTop }: { items: StackCard[]; atTop: boolean }) {
   const front = useSharedValue(0);
   const drag = useSharedValue(0);
   const settle = useSharedValue(1);
@@ -132,10 +132,10 @@ export function CardStack({ items, scroll, atTop }: { items: StackCard[]; scroll
 
   const pan = usePanGesture({
     enabled: count > 1 && atTop,
-    activeOffsetY: [-10_000, 10],
+    // Android starts scrolling after 8, so a downward swipe has to be claimed before that.
+    activeOffsetY: [-10_000, 5],
     failOffsetY: [-8, 10_000],
     failOffsetX: [-24, 24],
-    block: scroll,
     onUpdate: (e) => {
       'worklet';
       if (!moving.value) drag.value = Math.max(0, Math.min(EXIT, e.translationY));
