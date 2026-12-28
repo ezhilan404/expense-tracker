@@ -56,16 +56,25 @@ describe('balances', () => {
   });
 });
 
-describe('weekly cash limit', () => {
+describe('weekly limit', () => {
   const week = [spend(MON, 120), spend(TUE, 175), spend(WED, 145), spend(THU, 120)];
-  const status = (entries = week, today = THU, startedOn = LONG_AGO) => weekStatus({ today, entries, accounts: [wallet, icici], weeklyLimit: rs(1500), startedOn });
+  const status = (entries = week, today = THU, startedOn = LONG_AGO) => weekStatus({ today, entries, accounts: [wallet, icici], categories: DEFAULT_CATEGORIES, weeklyLimit: rs(1500), startedOn });
 
   it('matches the numbers in the design', () => {
     expect(status()).toMatchObject({ spent: rs(560), left: rs(940), perDay: rs(235), leftAtThisPace: rs(520) });
     expect(status().days.map((d) => d.spent / 100)).toEqual([120, 175, 145, 120, 0, 0, 0]);
   });
-  it('ignores UPI spends, withdrawals and other weeks', () => {
-    const extra = [spend(THU, 199, 'recharge', { accountId: 'i' }), transfer(MON, 1500, 'i', 'w'), spend('2027-01-17', 500), spend('2027-01-25', 500)];
+  it('counts UPI, and tells it apart from cash', () => {
+    const s = status([...week, spend(THU, 200, 'food', { accountId: 'i' })]);
+    expect(s).toMatchObject({ spent: rs(760), cash: rs(560), left: rs(740) });
+    expect(s.days[3]).toEqual({ day: THU, spent: rs(320), cash: rs(120) });
+  });
+  it('keeps rent, bills and added bills out of the limit', () => {
+    const bills = [spend(THU, 4000, 'rent', { accountId: 'i' }), spend(MON, 199, 'recharge'), spend(TUE, 500, 'fun', { billId: 'gym' })];
+    expect(status([...week, ...bills])).toMatchObject({ spent: rs(560), bills: rs(4699) });
+  });
+  it('ignores withdrawals and other weeks', () => {
+    const extra = [ transfer(MON, 1500, 'i', 'w'), spend('2027-01-17', 500), spend('2027-01-25', 500)];
     expect(status([...week, ...extra]).spent).toBe(rs(560));
   });
   it('starts fresh on Monday, with nothing carried over', () => {

@@ -1,10 +1,10 @@
 # Wallet
 
-A private expense tracker for Android, built around a weekly cash limit. Your data stays on your phone: the app has no internet permission and no account.
+A private expense tracker for Android, built around a weekly limit. Your data stays on your phone: the app has no internet permission and no account.
 
 ## What it does
 
-- Log cash and UPI spends in a few taps, and see what's left of the week's cash.
+- Log cash and UPI spends in a few taps, and see what's left of the week's limit.
 - Bills and subscriptions with reminders, weekly and monthly insights, and warnings before the limit.
 - A home screen widget, app lock, and backups you keep yourself.
 

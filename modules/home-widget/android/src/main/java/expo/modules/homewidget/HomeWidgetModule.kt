@@ -12,8 +12,8 @@ class HomeWidgetModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("HomeWidget")
 
-    AsyncFunction("save") { spentByDay: Map<String, Double> ->
-      Spent.save(context, spentByDay.mapValues { it.value.toLong() })
+    AsyncFunction("save") { everyday: Map<String, Double>, bills: Map<String, Double> ->
+      Spent.save(context, everyday.mapValues { it.value.toLong() }, bills.mapValues { it.value.toLong() })
       SpentWidget.refresh(context)
     }
 

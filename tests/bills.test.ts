@@ -61,7 +61,7 @@ it('reminds at 10 AM the day before and on the day', () => {
 });
 
 it('adds up spending by day for the widget', () => {
-  expect(spentByDay([spend(THU, 10), spend(THU, 5), spend('2026-12-01', 9)], '2027-01-01')).toEqual({ [THU]: rs(15) });
+  expect(spentByDay([spend(THU, 10), spend(THU, 5, 'food', { accountId: 'i' }), spend(THU, 4000, 'rent'), spend('2026-12-01', 9)], DEFAULT_CATEGORIES, '2027-01-01')).toEqual({ everyday: { [THU]: rs(15) }, bills: { [THU]: rs(4000) } });
 });
 
 describe('paying', () => {

@@ -1,6 +1,15 @@
 import { addDays, daysLeft, inRange, weekOf, type Day, type Range } from './dates';
 import type { Paise } from './money';
-import type { Account, Entry } from './types';
+import type { Account, Category, Entry } from './types';
+
+/**
+ * Everyday spending is what the weekly limit is about: food, travel, fun and so on, in cash or by UPI.
+ * Rent, bills, recharges and subscriptions are left out, or the week they're paid would always look bad.
+ */
+export function everydaySpends(entries: Entry[], categories: Category[]): Entry[] {
+  const fixed = new Set(categories.filter((c) => c.isFixed).map((c) => c.id));
+  return entries.filter((e) => e.type === 'spend' && e.billId === null && !fixed.has(e.categoryId ?? ''));
+}
 
 export type WeekStatus = {
   week: Range;
@@ -10,9 +19,12 @@ export type WeekStatus = {
   left: Paise;
   /** What can be spent each day till Sunday, including today. */
   perDay: Paise;
-  /** Cash spent on each day, Monday to Sunday. */
-  days: { day: Day; spent: Paise }[];
-  /** Expected cash left on Sunday at this week's pace. */
+  /** Spent on each day, Monday to Sunday, and how much of it was cash. The rest was UPI. */
+  days: { day: Day; spent: Paise; cash: Paise }[];
+  cash: Paise;
+  /** Rent, bills and similar paid this week. Not part of anything above. */
+  bills: Paise;
+  /** Expected to be left on Sunday at this week's pace. */
   leftAtThisPace: Paise;
 };
 
@@ -30,17 +42,21 @@ export function weekStatus(input: {
   today: Day;
   entries: Entry[];
   accounts: Account[];
+  categories: Category[];
   weeklyLimit: Paise;
   startedOn: Day;
 }): WeekStatus {
-  const { today, entries, accounts, weeklyLimit, startedOn } = input;
+  const { today, entries, accounts, categories, weeklyLimit, startedOn } = input;
   const week = weekOf(today);
   const cash = new Set(accounts.filter((a) => a.kind === 'cash').map((a) => a.id));
-  const spends = entries.filter((e) => e.type === 'spend' && cash.has(e.accountId) && inRange(e.day, week));
+  const total = (list: Entry[]) => list.reduce((sum, e) => sum + e.amount, 0);
+  const all = entries.filter((e) => e.type === 'spend' && inRange(e.day, week));
+  const spends = everydaySpends(all, categories);
 
   const days = Array.from({ length: 7 }, (_, i) => {
     const day = addDays(week.from, i);
-    return { day, spent: spends.reduce((sum, e) => (e.day === day ? sum + e.amount : sum), 0) };
+    const own = spends.filter((e) => e.day === day);
+    return { day, spent: total(own), cash: total(own.filter((e) => cash.has(e.accountId))) };
   });
   const limit = limitFor(week.from, weeklyLimit, startedOn);
   const spent = days.reduce((sum, d) => sum + d.spent, 0);
@@ -58,11 +74,13 @@ export function weekStatus(input: {
     left,
     perDay: Math.max(0, Math.floor(left / remaining / 100) * 100),
     days,
+    cash: days.reduce((sum, d) => sum + d.cash, 0),
+    bills: total(all) - spent,
     leftAtThisPace: Math.round(left - (spent / daysUsed) * (remaining - 1)),
   };
 }
 
-/** Which cash warning a new spend sets off. Each fires once, at the moment its line is crossed. */
+/** Which warning a new spend sets off. Each fires once, at the moment its line is crossed. */
 export function warningFor(spentBefore: Paise, spentAfter: Paise, limit: Paise): 80 | 100 | null {
   const crossed = (percent: number) => spentBefore * 100 < limit * percent && spentAfter * 100 >= limit * percent;
   if (limit <= 0) return null;

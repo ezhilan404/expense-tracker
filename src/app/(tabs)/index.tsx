@@ -20,34 +20,49 @@ const Amount = ({ text }: { text: string }) => (
 );
 
 export default function Home() {
-  const { theme, today, accounts, entries, bills, settings } = useApp();
+  const { theme, today, accounts, categories, entries, bills, settings } = useApp();
   // A new stack for each visit, so Home always opens on the weekly cash card.
   const focused = useIsFocused();
   const [atTop, setAtTop] = useState(true);
-  const status = weekStatus({ today, entries, accounts, weeklyLimit: settings.weeklyLimit, startedOn: settings.startedOn! });
+  const status = weekStatus({ today, entries, accounts, categories, weeklyLimit: settings.weeklyLimit, startedOn: settings.startedOn! });
+  const wallet = accounts.find((a) => a.kind === 'cash')!;
   const banks = accounts.filter((a) => a.kind === 'bank');
   const over = status.left < 0;
   const lastDay = status.week.to === today;
   const rows = entries.filter((e) => e.day === today);
   const spentToday = rows.reduce((sum, e) => (e.type === 'spend' ? sum + e.amount : sum), 0);
   const firstTime = !entries.some((e) => e.type === 'spend');
-  const barWidth = `${status.limit > 0 ? Math.max(0, Math.min(100, (status.left / status.limit) * 100)) : 0}%` as const;
+  const barWidth = `${status.limit > 0 ? Math.max(0, Math.min(100, (status.spent / status.limit) * 100)) : 0}%` as const;
 
   const stack: StackCard[] = [
     {
       id: 'week',
-      color: 'green',
-      title: over ? 'Over this week’s limit' : 'Cash left this week',
-      amount: formatRupees(Math.abs(status.left)),
+      color: 'week',
+      title: 'Spent this week',
+      amount: formatRupees(status.spent),
       front: (
         <>
-          <Amount text={formatRupees(Math.abs(status.left))} />
+          <Amount text={formatRupees(status.spent)} />
           <View style={styles.track}>
             <View style={{ width: barWidth, height: 5, borderRadius: 3, backgroundColor: fixed.goldFill }} />
           </View>
           <View style={styles.captions}>
-            <Txt size={13} color={cards.green.soft}>{formatRupees(status.spent)} spent of {formatRupees(status.limit)}</Txt>
-            {!over && <Txt size={13} color={cards.green.soft}>{lastDay ? 'Till tonight' : `${formatRupees(status.perDay)} a day till Sunday`}</Txt>}
+            <Txt size={13} color={cards.week.soft}>{over ? `${formatRupees(-status.left)} over your ${formatRupees(status.limit)} limit` : `${formatRupees(status.left)} left of ${formatRupees(status.limit)}`}</Txt>
+            {!over && <Txt size={13} color={cards.week.soft}>{lastDay ? 'Till tonight' : `${formatRupees(status.perDay)} a day till Sunday`}</Txt>}
+          </View>
+        </>
+      ),
+    },
+    {
+      id: wallet.id,
+      color: wallet.color,
+      title: 'Wallet cash',
+      amount: formatRupees(wallet.balance),
+      front: (
+        <>
+          <Amount text={formatRupees(wallet.balance)} />
+          <View style={{ marginTop: 'auto' }}>
+            <Txt size={13} color={cards.green.soft}>{status.cash ? `${formatRupees(status.cash)} spent in cash this week` : 'No cash spent this week'}</Txt>
           </View>
         </>
       ),

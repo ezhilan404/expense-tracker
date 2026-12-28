@@ -13,7 +13,7 @@ import { BANKS, cards, fixed } from '../ui/theme';
 const QUESTIONS = [
   { title: 'How much cash is in your wallet?', help: 'Count it now. A rough number is fine, and you can fix it later.' },
   { title: 'Which bank do you use?', help: 'Enter the balance your bank app shows. The app never connects to your bank.' },
-  { title: 'What’s your weekly cash limit?', help: 'You’ll get a warning at 80% and when it’s all spent.' },
+  { title: 'What’s your weekly limit?', help: 'For everyday spending, cash and UPI together. Rent and bills aren’t counted.' },
 ];
 
 export default function Start() {
@@ -37,6 +37,7 @@ export default function Start() {
   const money = (i: number) => formatRupees(parseRupees(amounts[i]) ?? 0);
   const bankName = bank.name === 'Other' ? 'My bank' : bank.name;
   const bankCard = cards[bank.color];
+  const own = step === 0 ? cards.green : cards.week;
   const stacked = step === 2 && !noBank;
   const cardHeight = small ? 104 : 130;
 
@@ -95,8 +96,8 @@ export default function Start() {
             </View>
           )}
           {step !== 1 && (
-            <View style={[styles.card, { height: cardHeight, marginTop: stacked ? -42 : 0, backgroundColor: cards.green.fill, borderColor: cards.green.edge }]}>
-              <Txt color={cards.green.soft}>{step === 0 ? 'Wallet cash' : 'Cash left this week'}</Txt>
+            <View style={[styles.card, { height: cardHeight, marginTop: stacked ? -42 : 0, backgroundColor: own.fill, borderColor: own.edge }]}>
+              <Txt color={own.soft}>{step === 0 ? 'Wallet cash' : 'Weekly limit'}</Txt>
               <CardAmount text={money(step)} small={small} />
             </View>
           )}

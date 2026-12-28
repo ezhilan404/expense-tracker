@@ -7,13 +7,13 @@ import { UNLOGGED } from '../rules/categories';
 import { byCategory, forecast, headline, split, type CategoryChange } from '../rules/insights';
 import { formatRupees, type Paise } from '../rules/money';
 import type { Label } from '../rules/types';
-import { weekStatus, type WeekStatus } from '../rules/week';
+import { everydaySpends, weekStatus, type WeekStatus } from '../rules/week';
 import { useApp } from '../state/app-data';
 import { Tap, Txt } from './kit';
 import { MONTH_NAMES, weekdayName } from './labels';
 import { fixed } from './theme';
 
-const chart = { bar: '#3E8A6D', moreDark: '#F0A37F', lessDark: '#7CCBA8', moreLight: '#9A4420', lessLight: '#1B6B4F' };
+const chart = { bar: '#3E8A6D', upi: '#C97F54', moreDark: '#F0A37F', lessDark: '#7CCBA8', moreLight: '#9A4420', lessLight: '#1B6B4F' };
 
 /** Whole rupees: charts and summaries don't need paise. */
 const whole = (p: Paise) => formatRupees(Math.round(p / 100) * 100);
@@ -27,6 +27,15 @@ function Section({ title, side, children }: { title: string; side?: string; chil
         {side && <Txt size={13} color={theme.muted}>{side}</Txt>}
       </View>
       {children}
+    </View>
+  );
+}
+
+function Key({ color, text }: { color: string; text: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+      <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: color }} />
+      <Txt size={13}>{text}</Txt>
     </View>
   );
 }
@@ -53,8 +62,8 @@ function ChangeText({ item }: { item: CategoryChange }) {
 export function WeekInsights() {
   const { theme, today, entries, accounts, categories, settings } = useApp();
   const startedOn = settings.startedOn!;
-  const status = weekStatus({ today, entries, accounts, weeklyLimit: settings.weeklyLimit, startedOn });
-  const changes = byCategory(entries, sameWeekSoFar(today), startedOn);
+  const status = weekStatus({ today, entries, accounts, categories, weeklyLimit: settings.weeklyLimit, startedOn });
+  const changes = byCategory(everydaySpends(entries, categories), sameWeekSoFar(today), startedOn);
   const compared = changes.some((c) => c.change !== null);
   const share = status.left > 0 && status.week.to !== today ? status.perDay : 0;
   const top = Math.max(1, share, ...status.days.map((d) => d.spent));
@@ -63,16 +72,29 @@ export function WeekInsights() {
     <View>
       <Sentence change={headline(changes.filter((c) => c.categoryId !== UNLOGGED))} than="by this time last week" waiting={changes.length ? 'Comparisons start after your first full week.' : 'Nothing logged this week yet.'} />
 
-      <Section title="Cash each day" side={`${whole(status.spent)} so far`}>
+      <Section title="Spent each day" side={`${whole(status.spent)} so far`}>
+        {status.spent > 0 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 4 }}>
+            <Key color={chart.bar} text={`Cash ${whole(status.cash)}`} />
+            <Key color={chart.upi} text={`UPI ${whole(status.spent - status.cash)}`} />
+          </View>
+        )}
         <View style={styles.bars}>
-          {status.days.map(({ day, spent }) => {
+          {status.days.map(({ day, spent, cash }) => {
             const future = day > today;
             const value = future ? share : spent;
             const short = weekdayName(day).slice(0, 3);
             return (
-              <View key={day} style={styles.barColumn} accessible accessibilityLabel={future ? `${weekdayName(day)}, ${whole(value)} to spend` : `${weekdayName(day)}, ${whole(value)} spent`}>
+              <View key={day} style={styles.barColumn} accessible accessibilityLabel={future ? `${weekdayName(day)}, ${whole(value)} to spend` : `${weekdayName(day)}, ${whole(cash)} in cash, ${whole(spent - cash)} by UPI`}>
                 {(value > 0 || !future) && day >= startedOn && <Txt size={12} color={future ? theme.muted : theme.text} numberOfLines={1} maxFontSizeMultiplier={1}>{Math.round(value / 100).toLocaleString('en-IN')}</Txt>}
-                <View style={[{ width: '100%', height: Math.max(value ? 4 : 2, (value / top) * 100), borderRadius: Math.min(9, 4 + (value / top) * 20) }, future ? value > 0 && { borderWidth: 1.5, borderStyle: 'dashed', borderColor: theme.border } : { backgroundColor: !value ? theme.line : day === today ? fixed.goldFill : chart.bar }]} />
+                {future || !spent ? (
+                  <View style={[{ width: '100%', height: Math.max(value ? 4 : 2, (value / top) * 100), borderRadius: Math.min(6, 2 + (value / top) * 20) }, !future ? { backgroundColor: theme.line } : value > 0 && { borderWidth: 1.5, borderStyle: 'dashed', borderColor: theme.border }]} />
+                ) : (
+                  <View style={{ width: '100%', gap: 2 }}>
+                    {spent > cash && <View style={{ height: Math.max(4, ((spent - cash) / top) * 100), borderRadius: 5, backgroundColor: chart.upi }} />}
+                    {cash > 0 && <View style={{ height: Math.max(4, (cash / top) * 100), borderRadius: 5, backgroundColor: chart.bar }} />}
+                  </View>
+                )}
                 <Txt size={13} color={day === today ? theme.gold : theme.muted} maxFontSizeMultiplier={1}>{short}</Txt>
               </View>
             );
@@ -81,7 +103,13 @@ export function WeekInsights() {
         {share > 0 && <Txt size={13} color={theme.muted}>Dashed days show {whole(share)} a day, your share till Sunday.</Txt>}
       </Section>
 
-      <Section title="Cash left" side={status.left < 0 ? `${whole(-status.left)} over` : `${whole(status.left)} of ${whole(status.limit)}`}>
+      {status.bills > 0 && (
+        <Section title="Bills this week" side={whole(status.bills)}>
+          <Txt size={13} color={theme.muted} style={{ marginTop: -8 }}>Not counted in your weekly limit.</Txt>
+        </Section>
+      )}
+
+      <Section title="Left of your limit" side={status.left < 0 ? `${whole(-status.left)} over` : `${whole(status.left)} of ${whole(status.limit)}`}>
         <CashLine status={status} startedOn={startedOn} />
       </Section>
 
@@ -126,7 +154,7 @@ function CashLine({ status, startedOn }: { status: WeekStatus; startedOn: string
       ? `You’re ending the week with ${whole(status.left)} left.`
       : status.leftAtThisPace > 0
         ? `At this pace you’ll finish Sunday with about ${whole(end)}.`
-        : 'At this pace the cash runs out before Sunday.';
+        : 'At this pace you’ll reach your limit before Sunday.';
 
   return (
     <View style={{ gap: 8 }} accessible accessibilityLabel={words}>

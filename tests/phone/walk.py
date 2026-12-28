@@ -74,7 +74,7 @@ shot('01-start')
 type_in('940'); tap('Next'); type_in('6240'); tap('Next'); tap('Finish', 3); shot('01b-permission'); tap('Allow', 2)
 shot('02-home')
 swipe(0.3, 0.5); time.sleep(0.12); shot('03-swiping'); time.sleep(1.5); shot('04-swiped')
-tap('Accounts'); tap('Home'); shot('05-home-reset'); expect('Cash left this week, ₹1,500'); swipe(0.3, 0.5); time.sleep(1.5); expect('ICICI, ₹6,240')
+tap('Accounts'); tap('Home'); shot('05-home-reset'); expect('Spent this week, ₹0'); swipe(0.3, 0.5); time.sleep(1.5); expect('Wallet cash, ₹940')
 tap('Accounts')
 tap('Add an account'); shot('06-add-account'); tap('IDFC FIRST'); type_in('2000'); tap('Add account', 2)
 tap('Withdraw cash'); tap('₹1,000'); shot('07-withdraw'); tap('Record withdrawal', 2)
@@ -82,7 +82,7 @@ for amount in ('45', '120', '60', '30', '25', '80'):
     tap('Add a spend', 2); type_in(amount)
     if amount == '45': shot('08-spend')
     tap('Save', 2)
-tap('Home'); time.sleep(5); shot('09-home-full'); expect('Cash left this week, ₹1,140')
+tap('Home'); time.sleep(5); shot('09-home-full'); expect('Spent this week, ₹360')
 swipe(0.3, 0.5); time.sleep(1.5); shot('10-home-swiped')
 swipe(0.35, 0.15); time.sleep(1.5); shot('11-home-scrolled')
 swipe(0.4, 0.8); time.sleep(1.5); shot('12-home-back')
@@ -94,7 +94,7 @@ swipe(0.3, 0.9); time.sleep(1); shot('17-settings-dark')
 # A warning at 80%, shown while the app is open
 tap('Back'); tap('Add a spend', 2); type_in('900'); tap('Save', 2); shot('19-warning')
 notices = lambda: adb('shell', 'dumpsys', 'notification', '--noredact')
-if 'Most of this week' not in notices(): problems.append('no 80% warning')
+if 'this week’s limit is spent' not in notices(): problems.append('no 80% warning')
 
 # Bills: one fixed, paid from Home, and one that changes, left unpaid
 tomorrow = datetime.datetime.now(datetime.timezone.utc).date() + datetime.timedelta(days=1)
@@ -114,7 +114,8 @@ tap('Mark Rent as paid', 2); shot('35-paid'); time.sleep(5)
 if find('Mark Rent as paid'): problems.append('Rent still due')
 tap('Mark Power as paid', 2); shot('36-ask-amount'); tap('Close')
 tap('Accounts', 2); expect('₹1,240'); tap('Bills and subscriptions', 2); shot('37-bills-after'); tap('Back')
-tap('Insights', 2); tap('Month'); shot('38-month'); tap('Home')
+tap('Add a spend', 2); type_in('60'); tap('UPI'); tap('Save', 2)  # everyday food by UPI counts too
+tap('Insights', 2); tap('Week'); shot('38-week'); tap('Month'); shot('38b-month'); tap('Home')
 
 # The widget: placed from Settings, swiped, and its + used
 tap('Settings'); swipe(0.9, 0.1); time.sleep(1); shot('40-settings-end'); tap('Add the widget', 4); shot('41-pin')
@@ -140,12 +141,12 @@ adb('shell', 'input', 'keyevent', 'BACK'); time.sleep(2); shot('21-backed-up')
 adb('root'); time.sleep(4)
 adb('shell', f'cp /data/data/{APP}/cache/expense-backup-*.json /sdcard/Download/backup.json && chmod 666 /sdcard/Download/backup.json')
 print('BACKUP', adb('shell', 'head', '-c', '300', '/sdcard/Download/backup.json'))
-tap('Back'); tap('Add a spend', 2); type_in('77'); tap('Save', 2); expect('Cash left this week, ₹163')
+tap('Back'); tap('Add a spend', 2); type_in('77'); tap('Save', 2); expect('Spent this week, ₹1,397')
 tap('Settings'); swipe(0.8, 0.4); time.sleep(1); tap('Choose a backup file', 4); shot('22-picker')
 if not find('backup.json'):
     tap('Show roots', 2); tap('Downloads', 3); shot('22b-picker')
 tap('backup.json', 3); shot('23-restore'); tap('Replace and restore', 3); shot('24-restored')
-tap('Back'); expect('Cash left this week, ₹240')
+tap('Back'); expect('Spent this week, ₹1,320')
 
 # App lock with a phone PIN
 adb('shell', 'locksettings', 'set-pin', '1234')
@@ -156,7 +157,7 @@ adb('shell', 'am', 'force-stop', APP); adb('shell', 'monkey', '-p', APP, '-c', '
 adb('shell', 'input', 'keyevent', 'BACK'); time.sleep(1)
 if not find('Unlock'): adb('shell', 'input', 'keyevent', 'BACK')
 time.sleep(2); shot('28-locked'); expect('Locked')
-tap('Unlock', 3); adb('shell', 'input', 'text', '1234'); adb('shell', 'input', 'keyevent', 'ENTER'); time.sleep(3); shot('29-unlocked'); expect('Cash left this week, ₹240')
+tap('Unlock', 3); adb('shell', 'input', 'text', '1234'); adb('shell', 'input', 'keyevent', 'ENTER'); time.sleep(3); shot('29-unlocked'); expect('Spent this week, ₹1,320')
 
 # The icon among the phone's other apps
 adb('shell', 'input', 'keyevent', 'HOME'); time.sleep(2); shot('29b-phone-home'); swipe(0.9, 0.2); time.sleep(3); shot('29c-all-apps')

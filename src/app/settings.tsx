@@ -77,7 +77,7 @@ export default function Settings() {
       <BackBar title="Settings" onBack={back} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 8, paddingBottom: insets.bottom + 40, gap: 24 }}>
         <Group title="Spending">
-          <Row title="Weekly limit" note="Resets on Monday">
+          <Row title="Weekly limit" note="Cash and UPI, not bills">
             <Stepper
               text={formatRupees(settings.weeklyLimit)} name="weekly limit"
               down={settings.weeklyLimit > 10_000 ? () => void save({ weeklyLimit: Math.max(10_000, settings.weeklyLimit - 10_000) }) : undefined}
@@ -105,7 +105,7 @@ export default function Settings() {
               <Tap onPress={() => void allow()} accessibilityLabel="Turn on notifications" style={styles.link}><Txt color={theme.gold}>Turn on</Txt></Tap>
             </Row>
           )}
-          {toggle('notifyCashLimit', 'Cash limit warnings', 'At 80% and when it’s all spent')}
+          {toggle('notifyCashLimit', 'Weekly limit warnings', 'At 80% and when it’s all spent')}
           {toggle('notifyWeeklySummary', 'Weekly summary', 'Sunday, 8:00 PM')}
           {toggle('notifyUnusual', 'Unusual spending', 'When a category runs well above normal')}
           {toggle('notifyBills', 'Bill reminders', '10:00 AM, the day before and on the day')}

@@ -107,7 +107,7 @@ class SpentCards : RemoteViewsService() {
         setInt(R.id.card, "setBackgroundResource", card.background)
         write(R.id.label, card.label, 14f, 20f, R.font.widget_regular, SOFT)
         write(R.id.amount, card.amount, 42f, 60f, R.font.widget_medium, Color.WHITE)
-        write(R.id.dates, card.dates, 12.5f, 18f, R.font.widget_regular, SOFT)
+        write(R.id.dates, card.note, 12.5f, 18f, R.font.widget_regular, SOFT)
         setOnClickFillInIntent(R.id.card, Intent().setData(Uri.parse("expensetracker://insights")))
         setOnClickFillInIntent(R.id.add, Intent().setData(Uri.parse("expensetracker://spend")))
       }

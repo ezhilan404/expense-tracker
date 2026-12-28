@@ -26,8 +26,9 @@ export function useNotifications() {
   // The widget only needs this week and this month.
   useEffect(() => {
     const [week, month] = [weekOf(today).from, monthOf(today).from];
-    widget.save(spentByDay(entries, week < month ? week : month)).catch(() => undefined);
-  }, [entries, today]);
+    const { everyday, bills: paid } = spentByDay(entries, categories, week < month ? week : month);
+    widget.save(everyday, paid).catch(() => undefined);
+  }, [entries, categories, today]);
 
   // Asked once, right after the first launch, when Home first shows.
   const { askedToNotify } = settings;

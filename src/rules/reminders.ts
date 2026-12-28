@@ -1,10 +1,10 @@
 import type { Bill } from './bills';
 import { UNLOGGED } from './categories';
-import { addDays, daysBetween, inRange, weekOf, type Day } from './dates';
+import { addDays, daysBetween, weekOf, type Day } from './dates';
 import { byCategory, unusual } from './insights';
 import { formatRupees, type Paise } from './money';
 import type { Account, Category, Entry } from './types';
-import { warningFor, weekStatus } from './week';
+import { everydaySpends, warningFor, weekStatus } from './week';
 
 /** What a notification needs to know. The app's data fits this as it is. */
 export type Facts = {
@@ -39,15 +39,15 @@ export function warningsAfter(before: Facts, after: Facts, today: Day): Message[
   const messages: Message[] = [];
 
   if (after.settings.notifyCashLimit) {
-    const status = (f: Facts) => weekStatus({ today, entries: f.entries, accounts: f.accounts, weeklyLimit, startedOn });
+    const status = (f: Facts) => weekStatus({ today, entries: f.entries, accounts: f.accounts, categories: f.categories, weeklyLimit, startedOn });
     const now = status(after);
     const warning = warningFor(status(before).spent, now.spent, now.limit);
     if (warning === 80) {
       const lastDay = now.week.to === today;
-      messages.push({ title: 'Most of this week’s cash is spent', body: `${rupees(now.left)} left till ${lastDay ? 'tonight' : `Sunday, about ${rupees(now.perDay)} a day`}.`, opens: '/' });
+      messages.push({ title: 'Most of this week’s limit is spent', body: `${rupees(now.left)} left till ${lastDay ? 'tonight' : `Sunday, about ${rupees(now.perDay)} a day`}.`, opens: '/' });
     }
     if (warning === 100) {
-      messages.push({ title: 'You’ve reached this week’s cash limit', body: `${rupees(now.spent)} spent of ${rupees(now.limit)}. It starts fresh on Monday.`, opens: '/' });
+      messages.push({ title: 'You’ve reached this week’s limit', body: `${rupees(now.spent)} spent of ${rupees(now.limit)}. It starts fresh on Monday.`, opens: '/' });
     }
   }
 
@@ -87,14 +87,16 @@ export function plan(facts: Facts, today: Day): Planned[] {
       let title = 'Your week is ready';
       let body = 'See what you spent and where it went.';
       if (i === 0) {
-        const spends = entries.filter((e) => e.type === 'spend' && inRange(e.day, week));
-        const total = spends.reduce((sum, e) => sum + e.amount, 0);
-        if (total) {
-          const cash = weekStatus({ today, entries, accounts, weeklyLimit: settings.weeklyLimit, startedOn });
-          const top = byCategory(entries, { now: week, before: week }, startedOn)[0];
+        const status = weekStatus({ today, entries, accounts, categories, weeklyLimit: settings.weeklyLimit, startedOn });
+        const bills = status.bills ? ` You also paid ${rupees(status.bills)} in bills.` : '';
+        if (status.spent) {
+          const top = byCategory(everydaySpends(entries, categories), { now: week, before: week }, startedOn)[0];
           const name = categories.find((c) => c.id === top.categoryId)?.name ?? 'Other';
-          title = `You spent ${rupees(total)} this week`;
-          body = `Cash: ${cash.left >= 0 ? `${rupees(cash.left)} under` : `${rupees(-cash.left)} over`} your limit. Most went on ${name}, ${rupees(top.now)}.`;
+          title = `You spent ${rupees(status.spent)} this week`;
+          body = `${status.left >= 0 ? `${rupees(status.left)} under` : `${rupees(-status.left)} over`} your limit. Most went on ${name}, ${rupees(top.now)}.${bills}`;
+        } else if (status.bills) {
+          title = 'Only bills this week';
+          body = `${rupees(status.bills)} paid. If you spent on anything else, add it so your numbers stay right.`;
         } else {
           title = 'Nothing logged this week';
           body = 'Add anything you remember, so your numbers stay right.';

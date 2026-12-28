@@ -17,12 +17,13 @@ describe('cash limit warnings', () => {
   const old = [spend(THU, 1100)];
   it('warns once at 80% and once at the limit', () => {
     expect(adding(old, spend(THU, 99))).toEqual([]);
-    expect(adding(old, spend(THU, 100))).toEqual([{ title: 'Most of this week’s cash is spent', body: '₹300 left till Sunday, about ₹75 a day.', opens: '/' }]);
+    expect(adding(old, spend(THU, 100))).toEqual([{ title: 'Most of this week’s limit is spent', body: '₹300 left till Sunday, about ₹75 a day.', opens: '/' }]);
     expect(adding([spend(THU, 1250)], spend(THU, 20))).toEqual([]);
     expect(adding([spend(THU, 1250)], spend(THU, 270))[0].body).toBe('₹1,520 spent of ₹1,500. It starts fresh on Monday.');
   });
-  it('ignores bank spends, older weeks and switched-off warnings', () => {
-    expect(adding(old, spend(THU, 900, 'food', { accountId: 'i' }))).toEqual([]);
+  it('counts UPI, but ignores rent, older weeks and switched-off warnings', () => {
+    expect(adding(old, spend(THU, 400, 'food', { accountId: 'i' }))[0].title).toBe('You’ve reached this week’s limit');
+    expect(adding(old, spend(THU, 900, 'rent', { accountId: 'i' }))).toEqual([]);
     expect(adding(old, spend('2027-01-15', 900))).toEqual([]);
     expect(adding(old, spend(THU, 900), { notifyCashLimit: false })).toEqual([]);
   });
@@ -44,8 +45,13 @@ it('warns about unusual spending once', () => {
 describe('planned reminders', () => {
   it('puts the backup reminder in the Sunday summary', () => {
     const [first, second] = plan(facts([spend('2027-01-19', 400), spend(THU, 240, 'travel')]), THU);
-    expect(first).toEqual({ id: 'week-0', day: '2027-01-24', hour: 20, minute: 0, opens: '/insights', title: 'You spent ₹640 this week', body: 'Cash: ₹860 under your limit. Most went on Food, ₹400. You haven’t made a backup yet.' });
+    expect(first).toEqual({ id: 'week-0', day: '2027-01-24', hour: 20, minute: 0, opens: '/insights', title: 'You spent ₹640 this week', body: '₹860 under your limit. Most went on Food, ₹400. You haven’t made a backup yet.' });
     expect(second).toMatchObject({ day: '2027-01-31', title: 'Your week is ready' });
+  });
+  it('keeps bills apart from everyday spending', () => {
+    const [first] = plan(facts([spend(THU, 240), spend(THU, 4000, 'rent')], { notifyBackup: false }), THU);
+    expect(first).toMatchObject({ title: 'You spent ₹240 this week', body: '₹1,260 under your limit. Most went on Food, ₹240. You also paid ₹4,000 in bills.' });
+    expect(plan(facts([spend(THU, 4000, 'rent')]), THU)[0].title).toBe('Only bills this week');
   });
   it('leaves the backup out if one was made this week', () => {
     expect(plan(facts([], { lastBackupOn: '2027-01-18' }), THU)[0].body).toBe('Add anything you remember, so your numbers stay right.');

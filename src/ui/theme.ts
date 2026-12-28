@@ -47,7 +47,9 @@ export const fixed = {
 
 /** Each account keeps its own card colour everywhere in the app. */
 export const cards: Record<string, { fill: string; edge: string; soft: string }> = {
-  green: { fill: '#0F3B2E', edge: '#1F5442', soft: '#CFE5DB' },
+  /** This week's spending, on Home and the widget. */
+  week: { fill: '#0F3B2E', edge: '#1F5442', soft: '#CFE5DB' },
+  green: { fill: '#1E5F4B', edge: '#33785F', soft: '#D8EBE2' },
   copper: { fill: '#5A2E1E', edge: '#7A4630', soft: '#F6DDCF' },
   plum: { fill: '#4B2036', edge: '#75405A', soft: '#F3D9E6' },
   navy: { fill: '#1D3357', edge: '#3B5784', soft: '#D8E2F3' },
