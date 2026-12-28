@@ -49,7 +49,7 @@ export function RestoreSheet({ restore }: { restore: ReturnType<typeof useRestor
 
   return (
     <Sheet title="Restore this backup?" onClose={close}>
-      <Txt>Made {dayLabel(backup.madeOn, today)}, with {count} {count === 1 ? 'entry' : 'entries'}.</Txt>
+      <Txt>Made {backup.madeOn === today ? 'today' : dayLabel(backup.madeOn, today)}, with {count} {count === 1 ? 'entry' : 'entries'}.</Txt>
       {hasData && <Txt color={theme.muted}>It replaces everything in the app now, including anything you logged after that day.</Txt>}
       <BigButton label={hasData ? 'Replace and restore' : 'Restore'} onPress={() => void apply()} disabled={busy} />
       <Tap onPress={close} style={{ height: 48, alignItems: 'center', justifyContent: 'center' }}><Txt color={theme.muted}>Cancel</Txt></Tap>

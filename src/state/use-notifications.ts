@@ -1,6 +1,5 @@
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
 
 import { askPermission, notify, onOpened, permission, schedule } from '../phone/notifications';
 import { plan, warningsAfter, type Facts } from '../rules/reminders';
@@ -8,7 +7,7 @@ import { useApp } from './app-data';
 
 /** Keeps notifications in step with the data. Used once, at the top of the app. */
 export function useNotifications() {
-  const { settings, entries, accounts, categories, today } = useApp();
+  const { settings, entries, accounts, categories, today, change } = useApp();
   const ready = settings.startedOn !== null;
   const last = useRef<Facts | null>(null);
 
@@ -22,9 +21,17 @@ export function useNotifications() {
   }, [settings, entries, accounts, categories, today, ready]);
 
   // Asked once, right after the first launch, when Home first shows.
+  const { askedToNotify } = settings;
+  useEffect(() => {
+    if (!ready || askedToNotify) return;
+    void (async () => {
+      if ((await permission()) === 'ask') await askPermission();
+      await change((s) => s.saveSettings({ askedToNotify: true }));
+    })().catch(() => undefined);
+  }, [ready, askedToNotify, change]);
+
   useEffect(() => {
     if (!ready) return;
-    void permission().then((p) => (p === 'ask' && AppState.currentState === 'active' ? askPermission() : p)).catch(() => undefined);
     return onOpened((where) => router.navigate(where));
   }, [ready]);
 }

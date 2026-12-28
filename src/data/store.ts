@@ -18,6 +18,8 @@ export type Settings = {
   notifyUnusual: boolean;
   notifyEvening: boolean;
   notifyBackup: boolean;
+  /** Whether this phone has shown its notification question yet. */
+  askedToNotify: boolean;
   appLock: boolean;
   look: 'phone' | 'light' | 'dark';
   lastBackupOn: Day | null;
@@ -33,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifyUnusual: true,
   notifyEvening: false,
   notifyBackup: true,
+  askedToNotify: false,
   appLock: false,
   look: 'phone',
   lastBackupOn: null,
@@ -98,7 +101,7 @@ export class Store {
 
   /** Replaces everything in the app. If any row is refused, the database goes back to how it was. */
   async restore(backup: Backup): Promise<void> {
-    const { appLock } = await this.settings();
+    const { appLock, askedToNotify } = await this.settings();
     await this.db.withTransactionAsync(async () => {
       for (const table of ['entries', 'categories', 'accounts', 'settings'] as const) await this.db.runAsync(`DELETE FROM ${table}`, []);
       for (const table of ['accounts', 'categories', 'entries', 'settings'] as const) {
@@ -106,8 +109,8 @@ export class Store {
         const sql = `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`;
         for (const row of backup[table]) await this.db.runAsync(sql, columns.map((c) => row[c]));
       }
-      // The lock belongs to this phone, not to the file.
-      await this.writeSettings({ appLock, lastBackupOn: backup.madeOn });
+      // These belong to this phone, not to the file.
+      await this.writeSettings({ appLock, askedToNotify, lastBackupOn: backup.madeOn });
     });
   }
 

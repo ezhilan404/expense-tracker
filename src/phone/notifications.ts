@@ -20,11 +20,12 @@ const channels = () =>
     Notifications.setNotificationChannelAsync('reminders', { name: 'Summaries and reminders', importance: DEFAULT, lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE }),
   ]);
 
-const toPermission = (p: Notifications.NotificationPermissionsStatus): Permission => (p.granted ? 'granted' : p.status === 'undetermined' ? 'ask' : 'denied');
+// Android says "denied" for an app that has never asked, so canAskAgain is what tells them apart.
+const toPermission = (p: Notifications.NotificationPermissionsStatus): Permission => (p.status === 'granted' ? 'granted' : p.canAskAgain ? 'ask' : 'denied');
 
 export const permission = async () => toPermission(await Notifications.getPermissionsAsync());
 
-/** Asks once. After a no, Android only allows it to be turned on in the phone's own settings. */
+/** After a second no, Android only allows it to be turned on in the phone's own settings. */
 export async function askPermission(): Promise<Permission> {
   await channels();
   return toPermission(await Notifications.requestPermissionsAsync());
