@@ -7,11 +7,19 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.net.Uri
 import android.os.Build
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import java.util.Calendar
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+
+private val SOFT = Color.parseColor("#D9E8E1")
 
 /** The two cards on the home screen. */
 class SpentWidget : AppWidgetProvider() {
@@ -77,13 +85,29 @@ class SpentCards : RemoteViewsService() {
     override fun hasStableIds() = true
     override fun getLoadingView(): RemoteViews? = null
 
+    /** Draws one line of text, `size` tall inside a box `height` tall, both in dp. */
+    private fun RemoteViews.write(view: Int, text: String, size: Float, height: Float, font: Int, color: Int) {
+      val density = context.resources.displayMetrics.density
+      val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = size * density
+        this.color = color
+        if (font == R.font.widget_medium) letterSpacing = -0.03f
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) typeface = context.resources.getFont(font)
+      }
+      val box = Bitmap.createBitmap(ceil(paint.measureText(text)).toInt() + 2, (height * density).roundToInt(), Bitmap.Config.ARGB_8888)
+      val middle = box.height / 2f - (paint.descent() + paint.ascent()) / 2
+      Canvas(box).drawText(text, 0f, middle, paint)
+      setImageViewBitmap(view, box)
+      setContentDescription(view, text)
+    }
+
     override fun getViewAt(position: Int): RemoteViews? {
       val card = cards.getOrNull(position) ?: return null
       return RemoteViews(context.packageName, R.layout.card).apply {
         setInt(R.id.card, "setBackgroundResource", card.background)
-        setTextViewText(R.id.label, card.label)
-        setTextViewText(R.id.amount, card.amount)
-        setTextViewText(R.id.dates, card.dates)
+        write(R.id.label, card.label, 14f, 20f, R.font.widget_regular, SOFT)
+        write(R.id.amount, card.amount, 42f, 60f, R.font.widget_medium, Color.WHITE)
+        write(R.id.dates, card.dates, 12.5f, 18f, R.font.widget_regular, SOFT)
         setOnClickFillInIntent(R.id.card, Intent().setData(Uri.parse("expensetracker://insights")))
         setOnClickFillInIntent(R.id.add, Intent().setData(Uri.parse("expensetracker://spend")))
       }

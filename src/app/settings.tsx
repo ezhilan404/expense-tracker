@@ -127,7 +127,7 @@ export default function Settings() {
         </Group>
 
         <Group title="Home screen">
-          <Row title="Widget" note="Spent this week and month, with a + button" last>
+          <Row title="Widget" note="What you’ve spent, and quick add" last>
             <Tap onPress={() => void addWidget()} accessibilityLabel="Add the widget" style={styles.link}><Txt color={theme.gold}>Add</Txt></Tap>
           </Row>
         </Group>

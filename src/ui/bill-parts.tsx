@@ -60,7 +60,7 @@ export function DueRow({ bill }: { bill: Bill }) {
       <Tap onPress={() => router.push('/bills')} accessibilityHint="Opens your bills" style={styles.dueText}>
         <Icon name={categories.find((c) => c.id === bill.categoryId)?.icon ?? 'bills'} color={theme.gold} size={22} weight={1.5} />
         <View style={{ flex: 1 }}>
-          <Txt numberOfLines={1}>{bill.name}, {billAmount(bill)}</Txt>
+          <Txt numberOfLines={1}>{bill.name}, {billAmount(bill).replace('About', 'about')}</Txt>
           <Txt size={13} color={theme.gold}>{dueText(bill.due, today)}</Txt>
         </View>
       </Tap>

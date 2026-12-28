@@ -27,7 +27,7 @@ export default function Spend() {
   const choices = categories.filter((c) => c.id !== UNLOGGED);
   const wallet = accounts.find((a) => a.kind === 'cash')!;
   const banks = accounts.filter((a) => a.kind === 'bank');
-  const last = entries.find((e) => e.type === 'spend' && e.source === 'manual');
+  const last = entries.find((e) => e.type === 'spend' && e.source === 'manual' && !e.billId);
   const usual = usualSpends(entries, today);
 
   const [text, setText] = useState(editing ? String(editing.amount / 100) : '');
