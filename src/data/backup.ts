@@ -2,7 +2,7 @@
  * A backup is one readable JSON file with every row in the database. Restoring checks all of it
  * before touching anything on the phone.
  */
-export const BACKUP_FORMAT = 1;
+export const BACKUP_FORMAT = 2;
 
 type Kind = 'text' | 'text?' | 'number' | 'number?';
 export type Row = Record<string, string | number | null>;
@@ -11,9 +11,13 @@ export type Row = Record<string, string | number | null>;
 export const TABLES = {
   accounts: { id: 'text', name: 'text', kind: 'text', color: 'text', is_savings: 'number', opening: 'number', checked_on: 'text?', position: 'number', updated_at: 'number', deleted_at: 'number?' },
   categories: { id: 'text', name: 'text', icon: 'text', label: 'text', is_fixed: 'number', position: 'number', updated_at: 'number', deleted_at: 'number?' },
+  bills: {
+    id: 'text', name: 'text', amount: 'number', amount_changes: 'number', category_id: 'text', account_id: 'text', every: 'text', due: 'text', anchor: 'number',
+    updated_at: 'number', deleted_at: 'number?',
+  },
   entries: {
     id: 'text', type: 'text', amount: 'number', day: 'text', account_id: 'text', to_account_id: 'text?', category_id: 'text?', label: 'text?',
-    name: 'text', source: 'text', created_at: 'number', updated_at: 'number', deleted_at: 'number?',
+    name: 'text', source: 'text', created_at: 'number', updated_at: 'number', deleted_at: 'number?', bill_id: 'text?', bill_due: 'text?',
   },
   settings: { key: 'text', value: 'text', updated_at: 'number' },
 } satisfies Record<string, Record<string, Kind>>;
@@ -41,7 +45,8 @@ export function readBackup(text: string): Backup {
 
   const tables = {} as Record<TableName, Row[]>;
   for (const name of Object.keys(TABLES) as TableName[]) {
-    const rows = data[name];
+    // Bills were added in format 2.
+    const rows = name === 'bills' && data.format === 1 ? [] : data[name];
     if (!Array.isArray(rows)) throw broken;
     tables[name] = rows.map((row) => {
       if (!row || typeof row !== 'object') throw broken;

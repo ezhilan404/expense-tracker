@@ -150,14 +150,14 @@ function CashLine({ status, startedOn }: { status: WeekStatus; startedOn: string
 }
 
 export function MonthInsights() {
-  const { theme, today, entries, accounts, categories, settings } = useApp();
+  const { theme, today, entries, accounts, categories, bills, settings } = useApp();
   const [all, setAll] = useState(false);
   const startedOn = settings.startedOn!;
   const month = monthOf(today);
   const lastMonth = MONTH_NAMES[(Number(today.slice(5, 7)) + 10) % 12];
   const changes = byCategory(entries, sameMonthSoFar(today), startedOn);
   const compared = changes.some((c) => c.change !== null);
-  const f = forecast(entries, categories, today, startedOn);
+  const f = forecast(entries, categories, today, startedOn, bills);
   const s = split(entries, accounts, month);
   const targets: Record<Label, number> = { need: settings.needsTarget, want: settings.wantsTarget, savings: 100 - settings.needsTarget - settings.wantsTarget };
   const biggest = Math.max(1, ...changes.map((c) => c.now));
@@ -181,7 +181,7 @@ export function MonthInsights() {
         </View>
         <Txt size={13} color={theme.muted} style={{ marginTop: 8 }}>
           {f.daysLeft ? `${whole(f.perDay)} a day for ${f.daysLeft} more ${f.daysLeft === 1 ? 'day' : 'days'}.` : 'Today is the last day.'}
-          {f.fixedDue ? ` Includes ${whole(f.fixedDue)} for rent and bills not paid yet.` : ' Rent and bills are left out of the daily amount.'}
+          {f.fixedDue ? ` Includes ${whole(f.fixedDue)} in bills not paid yet.` : ' Rent and bills are left out of the daily amount.'}
         </Txt>
       </View>
 

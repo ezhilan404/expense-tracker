@@ -2,10 +2,12 @@ import { Link, router, useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { dueSoon } from '../../rules/bills';
 import { inRange, monthOf } from '../../rules/dates';
 import { formatRupees } from '../../rules/money';
 import { weekStatus } from '../../rules/week';
 import { useApp } from '../../state/app-data';
+import { DueRow } from '../../ui/bill-parts';
 import { CardStack, type StackCard } from '../../ui/card-stack';
 import { EntryRow } from '../../ui/entry-row';
 import { Icon } from '../../ui/icons';
@@ -18,7 +20,7 @@ const Amount = ({ text }: { text: string }) => (
 );
 
 export default function Home() {
-  const { theme, today, accounts, entries, settings } = useApp();
+  const { theme, today, accounts, entries, bills, settings } = useApp();
   // A new stack for each visit, so Home always opens on the weekly cash card.
   const focused = useIsFocused();
   const [atTop, setAtTop] = useState(true);
@@ -81,6 +83,8 @@ export default function Home() {
         <View style={{ marginTop: 14, zIndex: 1 }}>
           <CardStack key={focused ? 'here' : 'away'} items={stack} atTop={atTop} />
         </View>
+
+        {dueSoon(bills, today).map((b) => <DueRow key={b.id} bill={b} />)}
 
         {firstTime ? (
           <View style={styles.empty}>

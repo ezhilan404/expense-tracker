@@ -1,0 +1,5 @@
+<resources>
+  <string name="widget_name">Wallet</string>
+  <string name="widget_about">What you’ve spent this week and this month. Swipe up or down to switch.</string>
+  <string name="widget_add">Add a spend</string>
+</resources>

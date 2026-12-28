@@ -7,7 +7,7 @@ import type { Db } from './db';
  * Every row has a unique id, updated_at and deleted_at. Version 1 works without sync,
  * but version 2 needs them to sync with a laptop.
  */
-const MIGRATIONS: string[] = [
+export const MIGRATIONS: string[] = [
   `
   CREATE TABLE accounts (
     id TEXT PRIMARY KEY,
@@ -56,6 +56,23 @@ const MIGRATIONS: string[] = [
     value TEXT NOT NULL,
     updated_at INTEGER NOT NULL
   );
+  `,
+  `
+  CREATE TABLE bills (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    amount_changes INTEGER NOT NULL DEFAULT 0,
+    category_id TEXT NOT NULL REFERENCES categories (id),
+    account_id TEXT NOT NULL REFERENCES accounts (id),
+    every TEXT NOT NULL CHECK (every IN ('month', '28', '84', 'year')),
+    due TEXT NOT NULL CHECK (due GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    anchor INTEGER NOT NULL CHECK (anchor BETWEEN 1 AND 31),
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  ALTER TABLE entries ADD COLUMN bill_id TEXT REFERENCES bills (id);
+  ALTER TABLE entries ADD COLUMN bill_due TEXT;
   `,
 ];
 

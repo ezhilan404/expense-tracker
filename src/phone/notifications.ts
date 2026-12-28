@@ -70,7 +70,7 @@ export function schedule(planned: Planned[]): Promise<void> {
 export function onOpened(open: (where: Message['opens']) => void): () => void {
   const handle = (response: Notifications.NotificationResponse | null) => {
     const where = response?.notification.request.content.data?.opens;
-    if (where === '/' || where === '/insights' || where === '/settings') open(where);
+    if (where === '/' || where === '/insights' || where === '/settings' || where === '/bills') open(where);
   };
   handle(Notifications.getLastNotificationResponse());
   Notifications.clearLastNotificationResponse();

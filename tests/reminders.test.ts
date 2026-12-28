@@ -9,7 +9,7 @@ import { icici, newStore, rs, spend, wallet } from './helpers';
 // Thursday 21 January 2027. The week is 18 to 24.
 const THU = '2027-01-21';
 const facts = (entries: Facts['entries'], settings: Partial<Facts['settings']> = {}): Facts => ({
-  entries, accounts: [wallet, icici], categories: DEFAULT_CATEGORIES, settings: { ...DEFAULT_SETTINGS, startedOn: '2026-11-02', ...settings },
+  entries, accounts: [wallet, icici], categories: DEFAULT_CATEGORIES, bills: [], settings: { ...DEFAULT_SETTINGS, startedOn: '2026-11-02', ...settings },
 });
 const adding = (old: Facts['entries'], next: Facts['entries'][number], settings = {}) => warningsAfter(facts(old, settings), facts([next, ...old], settings), THU);
 

@@ -1,5 +1,5 @@
 """Walks through the app on an Android emulator and prints small screenshots into the log. Uses made-up data only."""
-import base64, io, re, subprocess, sys, time
+import base64, datetime, io, re, subprocess, sys, time
 from PIL import Image
 
 APP = 'com.weeklycash.tracker'
@@ -23,7 +23,8 @@ def nodes():
 
 
 def find(label):
-    hits = [n for n in nodes() if label in (n[0], n[1])]
+    seen = nodes()
+    hits = [n for n in seen if label in (n[0], n[1])] or [n for n in seen if n[1].startswith(label + ',')]
     return hits[-1] if hits else None
 
 
@@ -49,7 +50,7 @@ def type_in(digits):
 
 def shot(name):
     image = Image.open(io.BytesIO(adb('exec-out', 'screencap', '-p', raw=True))).convert('RGB')
-    image.thumbnail((340, 800))
+    image.thumbnail((320, 720))
     out = io.BytesIO()
     image.save(out, 'JPEG', quality=75)
     data = base64.b64encode(out.getvalue()).decode()
@@ -95,6 +96,44 @@ tap('Back'); tap('Add a spend', 2); type_in('900'); tap('Save', 2); shot('19-war
 notices = lambda: adb('shell', 'dumpsys', 'notification', '--noredact')
 if 'Most of this week' not in notices(): problems.append('no 80% warning')
 
+# Bills: one fixed, paid from Home, and one that changes, left unpaid
+tomorrow = datetime.datetime.now(datetime.timezone.utc).date() + datetime.timedelta(days=1)
+def add_bill(amount, name, changes=False):
+    tap('Add a bill', 3); adb('shell', 'input', 'text', amount); tap('Bill name'); adb('shell', 'input', 'text', name); shot(f'31-add-{name}')
+    adb('shell', 'input', 'keyevent', 'BACK'); time.sleep(1)
+    tap('Next due: Today. Change it', 2)
+    if not changes: shot('32-calendar')
+    if tomorrow.day == 1: tap('Later month')
+    tap(f'{tomorrow:%a} {tomorrow.day} {tomorrow:%b}', 2)
+    if changes: tap('Amount changes')
+    tap('Save bill', 3)
+tap('Accounts', 2); shot('30-accounts'); tap('Bills and subscriptions', 2)
+add_bill('4000', 'Rent'); add_bill('400', 'Power', True); shot('33-bills')
+tap('Back'); tap('Home', 6); shot('34-home-due')
+tap('Mark Rent as paid', 2); shot('35-paid'); time.sleep(5)
+if find('Mark Rent as paid'): problems.append('Rent still due')
+tap('Mark Power as paid', 2); shot('36-ask-amount'); tap('Close')
+tap('Accounts', 2); expect('₹1,240'); tap('Bills and subscriptions', 2); shot('37-bills-after'); tap('Back')
+tap('Insights', 2); tap('Month'); shot('38-month'); tap('Home')
+
+# The widget: placed from Settings, swiped, and its + used
+tap('Settings'); swipe(0.9, 0.1); time.sleep(1); shot('40-settings-end'); tap('Add the widget', 4); shot('41-pin')
+for label in ('Add to home screen', 'Add automatically', 'ADD AUTOMATICALLY', 'Add'):
+    if find(label):
+        tap(label, 4); break
+adb('shell', 'input', 'keyevent', 'HOME'); time.sleep(4); shot('42-widget')
+card = find('Spent this week')
+if card:
+    x, y = int(card[2]) + 40, int(card[3]) + 60
+    adb('shell', 'input', 'swipe', str(x), str(y), str(x), str(y + 420), '250'); time.sleep(3); shot('43-widget-swiped')
+    adb('shell', 'input', 'swipe', str(x), str(y), str(x), str(y - 420), '250'); time.sleep(3); shot('44-widget-back')
+else: problems.append('no widget on the home screen')
+tap('Add a spend', 5); shot('45-quick-add'); expect('Add a note')
+adb('shell', 'input', 'keyevent', 'BACK'); time.sleep(2)
+adb('shell', 'monkey', '-p', APP, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(4); shot('46-back-in-app')
+if find('Settings') is None: tap('Home')
+if find('Settings') is None: tap('Back')
+
 # Backup: the share menu opens, then the same file is restored after another spend
 tap('Settings'); swipe(0.8, 0.4); time.sleep(1); tap('Back up now', 4); shot('20-share')
 adb('shell', 'input', 'keyevent', 'BACK'); time.sleep(2); shot('21-backed-up')
@@ -128,8 +167,9 @@ sunday = adb('shell', "date -d @$(( $(date +%s) + (7 - $(date +%u)) * 86400 )) +
 adb('shell', 'settings', 'put', 'global', 'auto_time', '0'); print('CLOCK', adb('shell', 'date', sunday)); time.sleep(25)
 print('ALARMS', adb('shell', f'dumpsys alarm | grep -A3 {APP} | head -30'))
 adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(3); shot('30-sunday')
+if 'Power is due' not in notices(): problems.append('no bill reminder')
 if 'You spent' not in notices(): problems.append('no Sunday summary')
-adb('shell', 'cmd', 'statusbar', 'collapse')
+adb('shell', 'cmd', 'statusbar', 'collapse'); time.sleep(1); adb('shell', 'input', 'keyevent', 'HOME'); time.sleep(3); shot('50-widget-new-month')
 print('PROBLEMS', problems)
-print(adb('logcat', '-d', '-s', 'ReactNativeJS:*', 'AndroidRuntime:E', 'ExpoModules:W')[-3000:])
+print(adb('logcat', '-d', '-s', 'ReactNativeJS:*', 'AndroidRuntime:E', 'ExpoModules:W', 'AppWidgetHostView:W', 'RemoteViews:W')[-3000:])
 sys.exit(1 if problems else 0)

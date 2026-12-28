@@ -1,4 +1,4 @@
-# Expense Tracker
+# Wallet
 
 A private expense tracker for Android, built around a weekly cash limit. Your data stays on your phone: the app has no internet permission and no account.
 

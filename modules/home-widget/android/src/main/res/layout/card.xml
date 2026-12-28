@@ -1,0 +1,14 @@
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/card" android:layout_width="match_parent" android:layout_height="match_parent"
+  android:background="@drawable/card_week" android:paddingStart="18dp" android:paddingTop="12dp" android:paddingEnd="14dp" android:paddingBottom="12dp">
+  <TextView android:id="@+id/label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_alignParentTop="true"
+    android:fontFamily="@font/widget_regular" android:includeFontPadding="false" android:maxLines="1" android:textColor="#D9E8E1" android:textSize="14sp" />
+  <ImageView android:id="@+id/add" android:layout_width="50dp" android:layout_height="50dp" android:layout_alignParentEnd="true" android:layout_alignParentBottom="true"
+    android:contentDescription="@string/widget_add" android:src="@drawable/plus_circle" />
+  <TextView android:id="@+id/dates" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_alignParentBottom="true"
+    android:fontFamily="@font/widget_regular" android:includeFontPadding="false" android:maxLines="1" android:textColor="#D9E8E1" android:textSize="12sp" />
+  <TextView android:id="@+id/amount" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:layout_below="@id/label" android:layout_above="@id/dates" android:layout_toStartOf="@id/add" android:gravity="center_vertical"
+    android:autoSizeMaxTextSize="42sp" android:autoSizeMinTextSize="18sp" android:autoSizeTextType="uniform"
+    android:fontFamily="@font/widget_medium" android:includeFontPadding="false" android:letterSpacing="-0.02" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="34sp" />
+</RelativeLayout>

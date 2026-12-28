@@ -35,6 +35,8 @@ function Screens() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="categories" />
+          <Stack.Screen name="bills" />
+          <Stack.Screen name="bill" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="spend" options={{ animation: 'slide_from_bottom' }} />
         </Stack.Protected>
       </Stack>

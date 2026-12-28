@@ -1,3 +1,4 @@
+import { stillToPay, type Bill } from './bills';
 import { addDays, daysBetween, inRange, monthOf, weekOf, type Comparison, type Day, type Range } from './dates';
 import type { Paise } from './money';
 import type { Account, Category, Entry, Label } from './types';
@@ -67,12 +68,13 @@ export type Forecast = { spent: Paise; toGo: Paise; total: Paise; perDay: Paise;
 
 /**
  * What the month will probably come to. Rent, bills and similar are kept out of the daily pace.
- * Ones paid last month but not yet this month are added once.
+ * Bills you've added count at their real dates. For other rent and bill spending, what was paid
+ * last month but not yet this month is added once.
  */
-export function forecast(entries: Entry[], categories: Category[], today: Day, startedOn: Day): Forecast {
+export function forecast(entries: Entry[], categories: Category[], today: Day, startedOn: Day, bills: Bill[] = []): Forecast {
   const month = monthOf(today);
   const fixed = new Set(categories.filter((c) => c.isFixed).map((c) => c.id));
-  const isFixed = (e: Entry) => e.categoryId !== null && fixed.has(e.categoryId);
+  const isFixed = (e: Entry) => e.billId !== null || (e.categoryId !== null && fixed.has(e.categoryId));
   const soFar = spendsIn(entries, { from: month.from, to: today });
 
   const firstDay = startedOn > month.from ? startedOn : month.from;
@@ -80,9 +82,10 @@ export function forecast(entries: Entry[], categories: Category[], today: Day, s
   const daysToGo = daysBetween(today, month.to);
   const perDay = Math.round(total(soFar.filter((e) => !isFixed(e))) / daysUsed);
 
-  const paid = new Set(soFar.filter(isFixed).map((e) => e.categoryId));
+  const known = new Set([...soFar.filter(isFixed), ...bills].map((e) => e.categoryId));
   const lastMonth = spendsIn(entries, monthOf(addDays(month.from, -1)));
-  const fixedDue = total(lastMonth.filter((e) => isFixed(e) && !paid.has(e.categoryId)));
+  const guessed = total(lastMonth.filter((e) => e.billId === null && isFixed(e) && !known.has(e.categoryId)));
+  const fixedDue = guessed + stillToPay(bills, month.to);
 
   const spent = total(soFar);
   const toGo = perDay * daysToGo + fixedDue;
@@ -100,7 +103,8 @@ export function unusual(entries: Entry[], categories: Category[], today: Day, st
   return categories
     .filter((c) => !c.isFixed)
     .map((c) => {
-      const own = entries.filter((e) => e.categoryId === c.id);
+      // A monthly bill always looks unusual in the week it's paid.
+      const own = entries.filter((e) => e.categoryId === c.id && e.billId === null);
       return { categoryId: c.id, now: total(spendsIn(own, { from, to: today })), usual: Math.round(total(spendsIn(own, past)) / 4) };
     })
     .filter((c) => c.now >= c.usual * 1.5 && c.now - c.usual >= 10_000);
@@ -110,7 +114,7 @@ export type Usual = Pick<Entry, 'name' | 'amount' | 'categoryId' | 'accountId' |
 
 /** One-tap shortcuts: the spends logged most often in the last 60 days, at least 3 times each. */
 export function usualSpends(entries: Entry[], today: Day, count = 3): Usual[] {
-  const recent = spendsIn(entries, { from: addDays(today, -59), to: today }).filter((e) => e.source === 'manual' && e.name);
+  const recent = spendsIn(entries, { from: addDays(today, -59), to: today }).filter((e) => e.source === 'manual' && e.name && e.billId === null);
   const groups = new Map<string, { entry: Entry; times: number }>();
   for (const e of recent) {
     const key = [e.name.trim().toLowerCase(), e.amount, e.categoryId, e.accountId].join('|');

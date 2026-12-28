@@ -37,6 +37,8 @@ export type Entry = {
   name: string;
   /** manual: typed in. import: from a statement. fix: the gap found when a balance was corrected. */
   source: 'manual' | 'import' | 'fix';
+  /** The bill this spend paid. */
+  billId: string | null;
 };
 
 export type Category = {

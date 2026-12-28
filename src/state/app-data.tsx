@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 
 import { openStore } from '../data/open';
 import { DEFAULT_SETTINGS, type Settings, type Store } from '../data/store';
+import type { Bill } from '../rules/bills';
 import { dayOf, type Day } from '../rules/dates';
 import type { Paise } from '../rules/money';
 import type { Account, Category, Entry } from '../rules/types';
@@ -10,7 +11,7 @@ import { useTheme, type Theme } from '../ui/theme';
 
 export type Toast = { text: string; undo?: () => Promise<unknown> };
 
-type Data = { settings: Settings; accounts: (Account & { balance: Paise })[]; categories: Category[]; entries: Entry[] };
+type Data = { settings: Settings; accounts: (Account & { balance: Paise })[]; categories: Category[]; entries: Entry[]; bills: Bill[] };
 
 type AppData = Data & {
   store: Store;
@@ -31,8 +32,8 @@ export function useApp(): AppData {
 }
 
 const load = async (store: Store): Promise<Data> => {
-  const [settings, accounts, categories, entries] = await Promise.all([store.settings(), store.balances(), store.categories(), store.entries()]);
-  return { settings, accounts, categories, entries };
+  const [settings, accounts, categories, entries, bills] = await Promise.all([store.settings(), store.balances(), store.categories(), store.entries(), store.bills()]);
+  return { settings, accounts, categories, entries, bills };
 };
 
 /** Today's date, kept right when midnight passes with the app open or in the background. */

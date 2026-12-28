@@ -1,3 +1,4 @@
+import type { Bill } from './bills';
 import { UNLOGGED } from './categories';
 import { addDays, daysBetween, inRange, weekOf, type Day } from './dates';
 import { byCategory, unusual } from './insights';
@@ -10,6 +11,7 @@ export type Facts = {
   entries: Entry[];
   accounts: Account[];
   categories: Category[];
+  bills: Bill[];
   settings: {
     weeklyLimit: Paise;
     startedOn: Day | null;
@@ -18,11 +20,12 @@ export type Facts = {
     notifyUnusual: boolean;
     notifyEvening: boolean;
     notifyBackup: boolean;
+    notifyBills: boolean;
     lastBackupOn: Day | null;
   };
 };
 
-export type Message = { title: string; body: string; opens: '/' | '/insights' | '/settings' };
+export type Message = { title: string; body: string; opens: '/' | '/insights' | '/settings' | '/bills' };
 export type Planned = Message & { id: string; day: Day; hour: number; minute: number };
 
 const rupees = (p: Paise) => formatRupees(Math.round(p / 100) * 100);
@@ -68,7 +71,7 @@ const SUNDAYS = 4;
  * opens, so the numbers are never old. Later Sundays get a general message, because nothing is known yet.
  */
 export function plan(facts: Facts, today: Day): Planned[] {
-  const { settings, entries, accounts, categories } = facts;
+  const { settings, entries, accounts, categories, bills } = facts;
   const startedOn = settings.startedOn;
   if (!startedOn) return [];
   const planned: Planned[] = [];
@@ -100,6 +103,17 @@ export function plan(facts: Facts, today: Day): Planned[] {
       planned.push({ id: `week-${i}`, ...slot, title, body: backupDue ? `${body} ${backupText}` : body, opens: '/insights' });
     } else if (backupDue) {
       planned.push({ id: `backup-${i}`, ...slot, title: 'Time to back up', body: `${backupText} It takes one tap in Settings.`, opens: '/settings' });
+    }
+  }
+
+  if (settings.notifyBills) {
+    for (const bill of bills) {
+      const account = accounts.find((a) => a.id === bill.accountId);
+      const from = account?.kind === 'cash' ? 'in cash' : `from ${account?.name ?? 'your bank'}`;
+      const body = `${bill.amountChanges ? 'About ' : ''}${rupees(bill.amount)} ${from}. Tap when it’s paid.`;
+      const slot = { hour: 10, minute: 0, body, opens: '/bills' as const };
+      planned.push({ id: `bill-${bill.id}-before`, day: addDays(bill.due, -1), title: `${bill.name} is due tomorrow`, ...slot });
+      planned.push({ id: `bill-${bill.id}-day`, day: bill.due, title: `${bill.name} is due today`, ...slot });
     }
   }
 

@@ -1,4 +1,5 @@
 import { balanceOf } from '../rules/balances';
+import { nextDue, type Bill, type Every } from '../rules/bills';
 import { DEFAULT_CATEGORIES, UNLOGGED } from '../rules/categories';
 import type { Day, Range } from '../rules/dates';
 import type { Paise } from '../rules/money';
@@ -18,6 +19,7 @@ export type Settings = {
   notifyUnusual: boolean;
   notifyEvening: boolean;
   notifyBackup: boolean;
+  notifyBills: boolean;
   /** Whether this phone has shown its notification question yet. */
   askedToNotify: boolean;
   appLock: boolean;
@@ -35,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifyUnusual: true,
   notifyEvening: false,
   notifyBackup: true,
+  notifyBills: true,
   askedToNotify: false,
   appLock: false,
   look: 'phone',
@@ -44,6 +47,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export type NewSpend = { amount: Paise; day: Day; accountId: string; categoryId: string; label: Label; name?: string; source?: 'manual' | 'import' };
 export type NewIncome = { amount: Paise; day: Day; accountId: string; name?: string; source?: 'manual' | 'import' };
 export type NewTransfer = { amount: Paise; day: Day; fromId: string; toId: string; name?: string; source?: 'manual' | 'import' };
+export type BillDetails = Omit<Bill, 'id' | 'anchor'>;
 export type EntryFilter = { search?: string; categoryId?: string; accountKind?: 'cash' | 'bank'; label?: Label; range?: Range };
 
 type AccountRow = { id: string; name: string; kind: Account['kind']; color: string; is_savings: number; opening: number; checked_on: string | null };
@@ -51,13 +55,18 @@ type CategoryRow = { id: string; name: string; icon: string; label: Label; is_fi
 type EntryRow = {
   id: string; type: Entry['type']; amount: number; day: string; account_id: string; to_account_id: string | null;
   category_id: string | null; label: Label | null; name: string; source: Entry['source'];
+  bill_id: string | null; bill_due: string | null;
 };
+type BillRow = { id: string; name: string; amount: number; amount_changes: number; category_id: string; account_id: string; every: Every; due: string; anchor: number };
 
 const toAccount = (r: AccountRow): Account => ({ id: r.id, name: r.name, kind: r.kind, color: r.color, isSavings: !!r.is_savings, opening: r.opening, checkedOn: r.checked_on });
 const toCategory = (r: CategoryRow): Category => ({ id: r.id, name: r.name, icon: r.icon, label: r.label, isFixed: !!r.is_fixed, position: r.position });
 const toEntry = (r: EntryRow): Entry => ({
   id: r.id, type: r.type, amount: r.amount, day: r.day, accountId: r.account_id, toAccountId: r.to_account_id,
-  categoryId: r.category_id, label: r.label, name: r.name, source: r.source,
+  categoryId: r.category_id, label: r.label, name: r.name, source: r.source, billId: r.bill_id,
+});
+const toBill = (r: BillRow): Bill => ({
+  id: r.id, name: r.name, amount: r.amount, amountChanges: !!r.amount_changes, categoryId: r.category_id, accountId: r.account_id, every: r.every, due: r.due, anchor: r.anchor,
 });
 
 /** The only code that touches the database. Screens call this and never write SQL. */
@@ -96,15 +105,15 @@ export class Store {
 
   async backup(today: Day): Promise<Backup> {
     const read = (table: TableName) => this.db.getAllAsync<Row>(`SELECT ${Object.keys(TABLES[table]).join(', ')} FROM ${table}`, []);
-    return { app: 'expense-tracker', format: BACKUP_FORMAT, madeOn: today, accounts: await read('accounts'), categories: await read('categories'), entries: await read('entries'), settings: await read('settings') };
+    return { app: 'expense-tracker', format: BACKUP_FORMAT, madeOn: today, accounts: await read('accounts'), categories: await read('categories'), bills: await read('bills'), entries: await read('entries'), settings: await read('settings') };
   }
 
   /** Replaces everything in the app. If any row is refused, the database goes back to how it was. */
   async restore(backup: Backup): Promise<void> {
     const { appLock, askedToNotify } = await this.settings();
     await this.db.withTransactionAsync(async () => {
-      for (const table of ['entries', 'categories', 'accounts', 'settings'] as const) await this.db.runAsync(`DELETE FROM ${table}`, []);
-      for (const table of ['accounts', 'categories', 'entries', 'settings'] as const) {
+      for (const table of ['entries', 'bills', 'categories', 'accounts', 'settings'] as const) await this.db.runAsync(`DELETE FROM ${table}`, []);
+      for (const table of ['accounts', 'categories', 'bills', 'entries', 'settings'] as const) {
         const columns = Object.keys(TABLES[table]);
         const sql = `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`;
         for (const row of backup[table]) await this.db.runAsync(sql, columns.map((c) => row[c]));
@@ -226,13 +235,13 @@ export class Store {
     return this.insertEntry({ type: 'transfer', amount: t.amount, day: t.day, accountId: t.fromId, toAccountId: t.toId, categoryId: null, label: null, name: t.name?.trim() ?? '', source: t.source ?? 'manual' });
   }
 
-  private async insertEntry(e: Omit<Entry, 'id'>): Promise<string> {
+  private async insertEntry(e: Omit<Entry, 'id' | 'billId'>, bill?: Bill): Promise<string> {
     const id = this.newId();
     const now = this.now();
     await this.db.runAsync(
-      `INSERT INTO entries (id, type, amount, day, account_id, to_account_id, category_id, label, name, source, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, e.type, e.amount, e.day, e.accountId, e.toAccountId, e.categoryId, e.label, e.name, e.source, now, now],
+      `INSERT INTO entries (id, type, amount, day, account_id, to_account_id, category_id, label, name, source, created_at, updated_at, bill_id, bill_due)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, e.type, e.amount, e.day, e.accountId, e.toAccountId, e.categoryId, e.label, e.name, e.source, now, now, bill?.id ?? null, bill?.due ?? null],
     );
     return id;
   }
@@ -247,11 +256,89 @@ export class Store {
 
   /** Marked as deleted rather than erased, so Undo works and sync can pass the deletion on. */
   async deleteEntry(id: string): Promise<void> {
-    await this.db.runAsync('UPDATE entries SET deleted_at = ?, updated_at = ? WHERE id = ?', [this.now(), this.now(), id]);
+    await this.db.withTransactionAsync(async () => {
+      const payment = await this.latestPayment(id);
+      if (payment) await this.setDue(payment.bill, payment.entry.bill_due!);
+      await this.db.runAsync('UPDATE entries SET deleted_at = ?, updated_at = ? WHERE id = ?', [this.now(), this.now(), id]);
+    });
   }
 
   async undoDelete(id: string): Promise<void> {
-    await this.db.runAsync('UPDATE entries SET deleted_at = NULL, updated_at = ? WHERE id = ?', [this.now(), id]);
+    await this.db.withTransactionAsync(async () => {
+      await this.db.runAsync('UPDATE entries SET deleted_at = NULL, updated_at = ? WHERE id = ?', [this.now(), id]);
+      const payment = await this.latestPayment(id);
+      if (payment) await this.setDue(payment.bill, nextDue({ ...payment.bill, due: payment.entry.bill_due! }, payment.entry.day));
+    });
+  }
+
+  // Bills
+
+  /** The next one due comes first. */
+  async bills(): Promise<Bill[]> {
+    return (await this.db.getAllAsync<BillRow>('SELECT * FROM bills WHERE deleted_at IS NULL ORDER BY due, name', [])).map(toBill);
+  }
+
+  async addBill(b: BillDetails): Promise<string> {
+    const id = this.newId();
+    await this.db.runAsync(
+      `INSERT INTO bills (id, name, amount, amount_changes, category_id, account_id, every, due, anchor, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, b.name.trim(), b.amount, b.amountChanges ? 1 : 0, b.categoryId, b.accountId, b.every, b.due, Number(b.due.slice(8)), this.now()],
+    );
+    return id;
+  }
+
+  async editBill(id: string, b: BillDetails): Promise<void> {
+    // A bill on the 31st can be due on 28 February. Only picking a new date changes its day.
+    await this.db.runAsync(
+      `UPDATE bills SET anchor = CASE WHEN due = ? THEN anchor ELSE ? END, name = ?, amount = ?, amount_changes = ?, category_id = ?, account_id = ?, every = ?, due = ?, updated_at = ? WHERE id = ?`,
+      [b.due, Number(b.due.slice(8)), b.name.trim(), b.amount, b.amountChanges ? 1 : 0, b.categoryId, b.accountId, b.every, b.due, this.now(), id],
+    );
+  }
+
+  /** What was already paid stays in History. */
+  async deleteBill(id: string): Promise<void> {
+    await this.db.runAsync('UPDATE bills SET deleted_at = ?, updated_at = ? WHERE id = ?', [this.now(), this.now(), id]);
+  }
+
+  async undoDeleteBill(id: string): Promise<void> {
+    await this.db.runAsync('UPDATE bills SET deleted_at = NULL, updated_at = ? WHERE id = ?', [this.now(), id]);
+  }
+
+  /** Logs the payment and moves the bill to its next date. Deleting that entry moves it back. */
+  async payBill(id: string, amount: Paise, today: Day): Promise<string> {
+    const bill = (await this.bills()).find((b) => b.id === id);
+    if (!bill) throw new Error('That bill no longer exists.');
+    const label = (await this.categories()).find((c) => c.id === bill.categoryId)?.label ?? 'need';
+    let entryId = '';
+    await this.db.withTransactionAsync(async () => {
+      entryId = await this.insertEntry({ type: 'spend', amount, day: today, accountId: bill.accountId, toAccountId: null, categoryId: bill.categoryId, label, name: bill.name, source: 'manual' }, bill);
+      // The last amount is the best guess for the next one.
+      if (bill.amountChanges) await this.db.runAsync('UPDATE bills SET amount = ? WHERE id = ?', [amount, id]);
+      await this.setDue(bill, nextDue(bill, today));
+    });
+    return entryId;
+  }
+
+  async skipBill(id: string): Promise<void> {
+    const bill = (await this.bills()).find((b) => b.id === id);
+    if (bill) await this.setDue(bill, nextDue(bill, bill.due));
+  }
+
+  async setBillDue(id: string, due: Day): Promise<void> {
+    await this.setDue({ id }, due);
+  }
+
+  private async setDue(bill: { id: string }, due: Day): Promise<void> {
+    await this.db.runAsync('UPDATE bills SET due = ?, updated_at = ? WHERE id = ?', [due, this.now(), bill.id]);
+  }
+
+  /** The bill an entry paid, but only if it's the newest payment: older ones don't change what's due. */
+  private async latestPayment(entryId: string): Promise<{ bill: Bill; entry: EntryRow } | null> {
+    const entry = await this.db.getFirstAsync<EntryRow & { created_at: number }>('SELECT * FROM entries WHERE id = ? AND deleted_at IS NULL AND bill_due IS NOT NULL', [entryId]);
+    if (!entry?.bill_id) return null;
+    const newer = await this.db.getFirstAsync('SELECT id FROM entries WHERE bill_id = ? AND deleted_at IS NULL AND created_at > ?', [entry.bill_id, entry.created_at]);
+    const bill = (await this.bills()).find((b) => b.id === entry.bill_id);
+    return bill && !newer ? { bill, entry } : null;
   }
 
   /** Newest first. Searching or filtering shows spends only. */

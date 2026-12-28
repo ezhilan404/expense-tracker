@@ -1,16 +1,18 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { formatRupees } from '../../rules/money';
 import { useApp } from '../../state/app-data';
 import { AccountSheet, type SheetName } from '../../ui/account-sheets';
+import { dueText } from '../../ui/bill-parts';
 import { Icon } from '../../ui/icons';
 import { Screen, Tap, Txt } from '../../ui/kit';
 import { dayLabel } from '../../ui/labels';
 import { cards, fixed } from '../../ui/theme';
 
 export default function Accounts() {
-  const { theme, accounts, today } = useApp();
+  const { theme, accounts, bills, today } = useApp();
   const [sheet, setSheet] = useState<SheetName | null>(null);
   const banks = accounts.filter((a) => a.kind === 'bank');
   const total = accounts.reduce((sum, a) => sum + a.balance, 0);
@@ -56,6 +58,13 @@ export default function Accounts() {
             </Tap>
           ))}
         </View>
+        <Tap onPress={() => router.push('/bills')} style={[styles.bills, { backgroundColor: theme.surface }]}>
+          <Icon name="bills" color={theme.gold} />
+          <View style={{ flex: 1 }}>
+            <Txt>Bills and subscriptions</Txt>
+            <Txt size={13} color={theme.muted} numberOfLines={1}>{bills.length ? `${bills[0].name}: ${dueText(bills[0].due, today)}` : 'Reminders, and one tap to log them'}</Txt>
+          </View>
+        </Tap>
         <Tap onPress={() => setSheet({ kind: 'add' })} style={[styles.add, { borderColor: theme.border }]}><Txt color={theme.gold}>Add an account</Txt></Tap>
       </ScrollView>
       <AccountSheet sheet={sheet} onClose={() => setSheet(null)} />
@@ -71,5 +80,6 @@ const styles = StyleSheet.create({
   fix: { height: 44, justifyContent: 'center' },
   actions: { flexDirection: 'row', gap: 8, marginTop: 4 },
   action: { flex: 1, minHeight: 86, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 7, padding: 6 },
+  bills: { minHeight: 66, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 10 },
   add: { height: 52, borderRadius: 18, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
 });

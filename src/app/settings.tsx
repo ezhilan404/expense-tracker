@@ -7,6 +7,7 @@ import type { Settings as Values } from '../data/store';
 import { shareBackup } from '../phone/files';
 import { confirmOwner, hasScreenLock } from '../phone/lock';
 import { askPermission, openPhoneSettings, permission, type Permission } from '../phone/notifications';
+import { widget } from '../phone/widget';
 import { formatRupees } from '../rules/money';
 import { useApp } from '../state/app-data';
 import { RestoreSheet, useRestore } from '../ui/backup';
@@ -57,12 +58,17 @@ export default function Settings() {
     setBusy(false);
   };
 
+  const addWidget = async () => {
+    const asked = await widget.add().catch(() => false);
+    if (!asked) showToast({ text: 'Hold an empty spot on your home screen, tap Widgets, then find Wallet.' });
+  };
+
   const setLock = async (on: boolean) => {
     if (on && !(await hasScreenLock())) return showToast({ text: 'Set up a PIN or fingerprint in your phone’s settings first.' });
     if (await confirmOwner(on ? 'Turn on app lock' : 'Turn off app lock')) await save({ appLock: on });
   };
 
-  const toggle = (key: 'notifyCashLimit' | 'notifyWeeklySummary' | 'notifyUnusual' | 'notifyEvening' | 'notifyBackup', title: string, note: string, last?: boolean) => (
+  const toggle = (key: 'notifyCashLimit' | 'notifyWeeklySummary' | 'notifyUnusual' | 'notifyEvening' | 'notifyBackup' | 'notifyBills', title: string, note: string, last?: boolean) => (
     <Row title={title} note={note} last={last}><Toggle value={settings[key]} onChange={(on) => void save({ [key]: on })} label={title} /></Row>
   );
 
@@ -102,6 +108,7 @@ export default function Settings() {
           {toggle('notifyCashLimit', 'Cash limit warnings', 'At 80% and when it’s all spent')}
           {toggle('notifyWeeklySummary', 'Weekly summary', 'Sunday, 8:00 PM')}
           {toggle('notifyUnusual', 'Unusual spending', 'When a category runs well above normal')}
+          {toggle('notifyBills', 'Bill reminders', '10:00 AM, the day before and on the day')}
           {toggle('notifyEvening', 'Evening reminder', '9:30 PM, only if you logged nothing', true)}
         </Group>
 
@@ -117,6 +124,12 @@ export default function Settings() {
 
         <Group title="Privacy">
           <Row title="App lock" note="Fingerprint or phone PIN" last><Toggle value={settings.appLock} onChange={(on) => void setLock(on)} label="App lock" /></Row>
+        </Group>
+
+        <Group title="Home screen">
+          <Row title="Widget" note="Spent this week and month, with a + button" last>
+            <Tap onPress={() => void addWidget()} accessibilityLabel="Add the widget" style={styles.link}><Txt color={theme.gold}>Add</Txt></Tap>
+          </Row>
         </Group>
 
         <Group title="Appearance">
