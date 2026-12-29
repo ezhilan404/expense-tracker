@@ -218,7 +218,9 @@ adb('shell', 'input', 'keyevent', 'HOME'); time.sleep(2); shot('29b-phone-home')
 # Sunday evening arrives while the app is closed
 adb('shell', 'input', 'keyevent', 'HOME'); time.sleep(2); adb('shell', 'am', 'kill', APP)
 # The clock is set through Android's alarm service, a minute before the reminder, so it arrives as it would on a phone
-millis = adb('shell', "echo $(( $(date -d \"$(date -d @$(( $(date +%s) + (7 - $(date +%u)) * 86400 )) +%Y-%m-%d) 19:59:00\" +%s) * 1000 ))").strip()
+now = datetime.datetime.fromisoformat(adb('shell', 'date', '-u', '+%Y-%m-%dT%H:%M:%S').strip())
+sunday = (now + datetime.timedelta(days=6 - now.weekday())).replace(hour=19, minute=59, second=0, tzinfo=datetime.timezone.utc)
+millis = str(int(sunday.timestamp() * 1000))
 adb('shell', 'settings', 'put', 'global', 'auto_time', '0'); print('CLOCK', adb('shell', 'cmd', 'alarm', 'set-time', millis), adb('shell', 'date'))
 for _ in range(18):
     time.sleep(10)
