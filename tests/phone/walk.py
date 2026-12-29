@@ -167,7 +167,7 @@ expect('3 ready, 1 need you'); shot('64-remembered')
 tap('Asha K', 2); tap('Paid me back'); tap('Food'); shot('65-paid-back'); tap('Done', 2)
 expect('4 ready, 0 need you'); adb('shell', 'input', 'keyevent', 'BACK'); time.sleep(1.5); shot('66-leaving'); tap('Keep going')
 tap('Add 4 to Wallet', 4); shot('67-finished'); expect('Matches your statement'); tap('Go to History', 3); shot('68-history'); expect('Asha K paid you back')
-go('Accounts', 'Total money'); swipe(0.8, 0.3); time.sleep(1); tap('Import a statement', 2); tap('ICICI'); choose_statement(); shot('69-again'); expect('Nothing new to add'); tap('Done', 2)
+go('Accounts', 'Add an account'); swipe(0.8, 0.3); time.sleep(1); tap('Import a statement', 2); tap('ICICI'); choose_statement(); shot('69-again'); expect('Nothing new to add'); tap('Done', 2)
 tap('Home', 3); expect('Spent this week, ₹1,230')
 
 # The widget: placed from Settings, swiped, and its + used
@@ -217,9 +217,10 @@ adb('shell', 'input', 'keyevent', 'HOME'); time.sleep(2); shot('29b-phone-home')
 
 # Sunday evening arrives while the app is closed
 adb('shell', 'input', 'keyevent', 'HOME'); time.sleep(2); adb('shell', 'am', 'kill', APP)
-sunday = adb('shell', "date -d @$(( $(date +%s) + (7 - $(date +%u)) * 86400 )) +%m%d2015%Y").strip()
-adb('shell', 'settings', 'put', 'global', 'auto_time', '0'); print('CLOCK', adb('shell', 'date', sunday)); 
-for _ in range(12):
+# The clock is set through Android's alarm service, a minute before the reminder, so it arrives as it would on a phone
+millis = adb('shell', "echo $(( $(date -d \"$(date -d @$(( $(date +%s) + (7 - $(date +%u)) * 86400 )) +%Y-%m-%d) 19:59:00\" +%s) * 1000 ))").strip()
+adb('shell', 'settings', 'put', 'global', 'auto_time', '0'); print('CLOCK', adb('shell', 'cmd', 'alarm', 'set-time', millis), adb('shell', 'date'))
+for _ in range(18):
     time.sleep(10)
     if 'Power is due' in notices() and 'You spent' in notices(): break
 print('ALARMS', adb('shell', f'dumpsys alarm | grep -A3 {APP} | head -30'))

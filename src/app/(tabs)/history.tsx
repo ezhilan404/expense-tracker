@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SectionList, StyleSheet, TextInput, View } from 'react-native';
 
 import type { EntryFilter } from '../../data/store';
@@ -18,6 +19,9 @@ const spent = (list: Entry[]) => list.reduce((sum, e) => sum + spending(e), 0);
 
 export default function History() {
   const { theme, today, store, entries, categories, change, showToast } = useApp();
+  // Changes after an import, so what was just added is in view.
+  const { top } = useLocalSearchParams<{ top?: string }>();
+  const list = useRef<SectionList<Entry, { day: string; data: Entry[] }>>(null);
   const [filter, setFilter] = useState<EntryFilter>({});
   const [open, setOpen] = useState<FilterKey | null>(null);
   const [rows, setRows] = useState<Entry[]>(entries);
@@ -26,6 +30,12 @@ export default function History() {
   /** Changes after a failed delete, so the row that slid away is drawn again. */
   const [attempt, setAttempt] = useState(0);
   const active = !!(filter.search?.trim() || filter.categoryId || filter.accountKind || filter.label);
+
+  useEffect(() => {
+    if (!top) return;
+    setFilter({});
+    list.current?.getScrollResponder()?.scrollTo({ y: 0, animated: false });
+  }, [top]);
 
   // Runs again when the filter or the data changes. A slower, older search never replaces a newer one.
   useEffect(() => {
@@ -104,6 +114,7 @@ export default function History() {
       </View>
 
       <SectionList
+        ref={list}
         sections={sections}
         keyExtractor={(e) => e.id}
         stickySectionHeadersEnabled={false}

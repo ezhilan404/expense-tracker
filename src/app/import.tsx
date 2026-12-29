@@ -282,7 +282,7 @@ function Done({ finished, rows, accountId, onClose }: { finished: Finished; rows
         </View>
         <Tap onPress={() => void undo()} style={styles.quiet}><Txt color={theme.gold}>Undo this import</Txt></Tap>
       </ScrollView>
-      <View style={{ paddingHorizontal: 22, gap: 8 }}><BigButton label="Go to History" onPress={() => router.dismissTo('/history')} /></View>
+      <View style={{ paddingHorizontal: 22, gap: 8 }}><BigButton label="Go to History" onPress={() => router.dismissTo({ pathname: '/history', params: { top: importId } })} /></View>
       <ToastBar bottom={Math.max(insets.bottom, 16) + 68} />
     </Screen>
   );
