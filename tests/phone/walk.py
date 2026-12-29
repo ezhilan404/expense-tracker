@@ -39,6 +39,15 @@ def tap(label, wait=1.2):
     time.sleep(wait)
 
 
+def go(tab, sign):
+    """Opens a tab and makes sure it's there: later steps mean nothing on the wrong screen."""
+    for _ in range(3):
+        tap(tab, 2)
+        if find(sign):
+            return
+    problems.append(f'{tab} did not open')
+
+
 def expect(label):
     if not find(label):
         problems.append(f'expected to see "{label}"')
@@ -151,14 +160,14 @@ def choose_statement():
     tap('Choose statement', 5); shot('60-picker')
     if not find('january.pdf'): tap('Show roots', 2); tap('Downloads', 3); shot('60b-picker')
     tap('january.pdf', 5); shot('61-locked'); adb('shell', 'input', 'text', 'made1234'); time.sleep(1); tap('Open statement', 6)
-swipe(0.8, 0.3); time.sleep(1); shot('59-accounts-end'); tap('Import a statement', 2); tap('ICICI'); shot('59b-import')
+go('Accounts', 'Total money'); swipe(0.8, 0.3); time.sleep(1); shot('59-accounts-end'); tap('Import a statement', 2); tap('ICICI'); shot('59b-import')
 choose_statement(); shot('62-review'); expect('1 ready, 3 need you')
 tap('Corner Sto', 2); shot('63-choice'); tap('Groceries'); shot('63b-chosen'); tap('Done', 2)
 expect('3 ready, 1 need you'); shot('64-remembered')
 tap('Asha K', 2); tap('Paid me back'); tap('Food'); shot('65-paid-back'); tap('Done', 2)
 expect('4 ready, 0 need you'); adb('shell', 'input', 'keyevent', 'BACK'); time.sleep(1.5); shot('66-leaving'); tap('Keep going')
 tap('Add 4 to Wallet', 4); shot('67-finished'); expect('Matches your statement'); tap('Go to History', 3); shot('68-history'); expect('Asha K paid you back')
-tap('Accounts', 2); swipe(0.8, 0.3); time.sleep(1); tap('Import a statement', 2); tap('ICICI'); choose_statement(); shot('69-again'); expect('Nothing new to add'); tap('Done', 2)
+go('Accounts', 'Total money'); swipe(0.8, 0.3); time.sleep(1); tap('Import a statement', 2); tap('ICICI'); choose_statement(); shot('69-again'); expect('Nothing new to add'); tap('Done', 2)
 tap('Home', 3); expect('Spent this week, ₹1,230')
 
 # The widget: placed from Settings, swiped, and its + used
