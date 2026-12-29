@@ -16,5 +16,5 @@ android {
 
 dependencies {
   // Reads the PDF on the phone, including ones locked with a password.
-  implementation 'com.tom-roth:pdfbox-android:2.0.27.0'
+  implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
 }
