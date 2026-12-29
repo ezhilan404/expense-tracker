@@ -1,5 +1,6 @@
 """Walks through the app on an Android emulator and prints small screenshots into the log. Uses made-up data only."""
 import base64, datetime, io, re, subprocess, sys, time
+from reportlab.pdfgen import canvas
 from PIL import Image
 
 APP = 'com.weeklycash.tracker'
@@ -121,8 +122,44 @@ tap('Add a spend', 2); type_in('50'); tap('Cash'); tap('Date: Today. Change it',
 if old.month != (tomorrow - datetime.timedelta(days=1)).month: tap('Earlier month')
 tap(f'{old:%a} {old.day} {old:%b}', 2); shot('37c-date-picked'); tap('Save', 2)
 tap('Home', 5); expect('Spent this week, ₹1,320'); tap('Accounts', 2); expect('₹680')
-tap('History', 2); shot('37d-history'); expect(f'{old:%a} {old.day} {old:%b}')
+tap('History', 2); shot('37d-history'); swipe(0.8, 0.3); time.sleep(1.5); swipe(0.8, 0.3); time.sleep(1.5); expect(f'{old:%a} {old.day} {old:%b}')
 tap('Insights', 2); tap('Week'); shot('38-week'); tap('Month'); shot('38b-month'); tap('Home')
+
+# A statement, laid out like a real one but with made-up payments. It's locked with a password.
+today = tomorrow - datetime.timedelta(days=1)
+def make_statement(path, start, lines, password):
+    c = canvas.Canvas(path, pagesize=(595, 842), encrypt=password)
+    c.setFont('Helvetica', 8)
+    for x, text in ((60, 'Transaction Date'), (190, 'Transaction Remarks')): c.drawString(x, 750, text)
+    for x, text in ((453, 'Withdrawal'), (519, 'Deposit'), (571, 'Balance')): c.drawRightString(x, 750, text)
+    balance = start
+    for i, (name, about, change) in enumerate(lines):
+        y = 720 - i * 40
+        balance += change
+        c.drawString(35, y, str(i + 1)); c.drawString(60, y, f'{today:%d.%m.%Y}')
+        c.drawString(190, y + 5, name); c.drawString(190, y - 4.6, about); c.drawString(190, y - 14.2, 'BANK/123456789012/HDFabc')
+        c.drawRightString(453 if change < 0 else 519, y, f'{abs(change):,.2f}'); c.drawRightString(571, y, f'{balance:.2f}')
+    c.save()
+# The first three were typed in earlier, so they must not be added again
+make_statement('/tmp/january.pdf', 6240, [
+    ('Cash', 'NFS/CASH WDL/ATM11', -1000), ('LANDLORD', 'UPI/LANDLORD/XX33@ybl/UPI/SOME', -4000), ('CITY CAFE', 'UPI/CITY CAFE/XX22@ybl/UPI/SOME', -60),
+    ('CORNER STO', 'UPI/CORNER STO/XX11@ybl/UPI/SOME', -90),
+    ('Asha K', 'UPI/Asha K/XXasha@okaxis/UPI/SOME', 290), ('Cash', 'NFS/CASH WDL/ATM12', -500), ('CORNER STO', 'UPI/CORNER STO/XX11@ybl/UPI/SOME', -110)], 'made1234')
+adb('push', '/tmp/january.pdf', '/sdcard/Download/january.pdf')
+adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Download/january.pdf')
+def choose_statement():
+    tap('Choose statement', 5); shot('60-picker')
+    if not find('january.pdf'): tap('Show roots', 2); tap('Downloads', 3); shot('60b-picker')
+    tap('january.pdf', 5); shot('61-locked'); adb('shell', 'input', 'text', 'made1234'); time.sleep(1); tap('Open statement', 6)
+swipe(0.8, 0.3); time.sleep(1); shot('59-accounts-end'); tap('Import a statement', 2); tap('ICICI'); shot('59b-import')
+choose_statement(); shot('62-review'); expect('1 ready, 3 need you')
+tap('Corner Sto', 2); shot('63-choice'); tap('Groceries'); shot('63b-chosen'); tap('Done', 2)
+expect('3 ready, 1 need you'); shot('64-remembered')
+tap('Asha K', 2); tap('Paid me back'); tap('Food'); shot('65-paid-back'); tap('Done', 2)
+expect('4 ready, 0 need you'); adb('shell', 'input', 'keyevent', 'BACK'); time.sleep(1.5); shot('66-leaving'); tap('Keep going')
+tap('Add 4 to Wallet', 4); shot('67-finished'); expect('Matches your statement'); tap('Go to History', 3); shot('68-history'); expect('Asha K paid you back')
+tap('Accounts', 2); swipe(0.8, 0.3); time.sleep(1); tap('Import a statement', 2); tap('ICICI'); choose_statement(); shot('69-again'); expect('Nothing new to add'); tap('Done', 2)
+tap('Home', 3); expect('Spent this week, ₹1,230')
 
 # The widget: placed from Settings, swiped, and its + used
 tap('Settings'); swipe(0.9, 0.1); time.sleep(1); shot('40-settings-end'); tap('Add the widget', 4); shot('41-pin')
@@ -148,12 +185,12 @@ adb('shell', 'input', 'keyevent', 'BACK'); time.sleep(2); shot('21-backed-up')
 adb('root'); time.sleep(4)
 adb('shell', f'cp /data/data/{APP}/cache/expense-backup-*.json /sdcard/Download/backup.json && chmod 666 /sdcard/Download/backup.json')
 print('BACKUP', adb('shell', 'head', '-c', '300', '/sdcard/Download/backup.json'))
-tap('Back'); tap('Add a spend', 2); type_in('77'); tap('Save', 2); expect('Spent this week, ₹1,397')
+tap('Back'); tap('Add a spend', 2); type_in('77'); tap('Save', 2); expect('Spent this week, ₹1,307')
 tap('Settings'); swipe(0.8, 0.4); time.sleep(1); tap('Choose a backup file', 4); shot('22-picker')
 if not find('backup.json'):
     tap('Show roots', 2); tap('Downloads', 3); shot('22b-picker')
 tap('backup.json', 3); shot('23-restore'); tap('Replace and restore', 3); shot('24-restored')
-tap('Back'); expect('Spent this week, ₹1,320')
+tap('Back'); expect('Spent this week, ₹1,230')
 
 # App lock with a phone PIN
 adb('shell', 'locksettings', 'set-pin', '1234')
@@ -164,7 +201,7 @@ adb('shell', 'am', 'force-stop', APP); adb('shell', 'monkey', '-p', APP, '-c', '
 adb('shell', 'input', 'keyevent', 'BACK'); time.sleep(1)
 if not find('Unlock'): adb('shell', 'input', 'keyevent', 'BACK')
 time.sleep(2); shot('28-locked'); expect('Locked')
-tap('Unlock', 3); adb('shell', 'input', 'text', '1234'); adb('shell', 'input', 'keyevent', 'ENTER'); time.sleep(3); shot('29-unlocked'); expect('Spent this week, ₹1,320')
+tap('Unlock', 3); adb('shell', 'input', 'text', '1234'); adb('shell', 'input', 'keyevent', 'ENTER'); time.sleep(3); shot('29-unlocked'); expect('Spent this week, ₹1,230')
 
 # The icon among the phone's other apps
 adb('shell', 'input', 'keyevent', 'HOME'); time.sleep(2); shot('29b-phone-home'); swipe(0.9, 0.2); time.sleep(3); shot('29c-all-apps')
@@ -172,7 +209,10 @@ adb('shell', 'input', 'keyevent', 'HOME'); time.sleep(2); shot('29b-phone-home')
 # Sunday evening arrives while the app is closed
 adb('shell', 'input', 'keyevent', 'HOME'); time.sleep(2); adb('shell', 'am', 'kill', APP)
 sunday = adb('shell', "date -d @$(( $(date +%s) + (7 - $(date +%u)) * 86400 )) +%m%d2015%Y").strip()
-adb('shell', 'settings', 'put', 'global', 'auto_time', '0'); print('CLOCK', adb('shell', 'date', sunday)); time.sleep(25)
+adb('shell', 'settings', 'put', 'global', 'auto_time', '0'); print('CLOCK', adb('shell', 'date', sunday)); 
+for _ in range(12):
+    time.sleep(10)
+    if 'Power is due' in notices() and 'You spent' in notices(): break
 print('ALARMS', adb('shell', f'dumpsys alarm | grep -A3 {APP} | head -30'))
 adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(3); shot('30-sunday')
 if 'Power is due' not in notices(): problems.append('no bill reminder')

@@ -11,11 +11,11 @@ import { useTapUnlessSwiped } from './swipe-to-delete';
 /** One line in Home and History. Tapping a spend opens it for editing. */
 export function EntryRow({ entry }: { entry: Entry }) {
   const { theme, categories, accounts } = useApp();
-  const edit = useTapUnlessSwiped(() => router.push({ pathname: '/spend', params: { id: entry.id } }));
+  const edit = useTapUnlessSwiped(() => entry.type === 'spend' && router.push({ pathname: '/spend', params: { id: entry.id } }));
   const account = accounts.find((a) => a.id === entry.accountId);
   const line = { borderBottomColor: theme.line, backgroundColor: theme.background };
 
-  if (entry.type !== 'spend') {
+  if (entry.type === 'income' || entry.type === 'transfer') {
     const to = accounts.find((a) => a.id === entry.toAccountId);
     const title = entry.type === 'transfer' ? `${account?.name} to ${to?.name}` : entry.name || `Received in ${account?.name}`;
     return (
@@ -29,12 +29,13 @@ export function EntryRow({ entry }: { entry: Entry }) {
 
   const category = categories.find((c) => c.id === entry.categoryId);
   const paid = account?.kind === 'cash' ? 'cash' : 'UPI';
-  const title = entry.name || category?.name || 'Spend';
+  const back = entry.type === 'refund';
+  const title = back ? `${entry.name} paid you back` : entry.name || category?.name || 'Spend';
   return (
     <Tap
       onPress={edit}
       accessibilityLabel={`${title}, ${formatRupees(entry.amount)}, ${category?.name}, ${paid}`}
-      accessibilityHint="Opens it to edit"
+      accessibilityHint={back ? undefined : 'Opens it to edit'}
       style={[styles.row, line]}
     >
       <Icon name={category?.icon ?? 'unlogged'} color={theme.gold} size={22} weight={1.5} />
@@ -42,7 +43,7 @@ export function EntryRow({ entry }: { entry: Entry }) {
         <Txt size={16} numberOfLines={1}>{title}</Txt>
         <Txt size={13} color={theme.muted}>{category?.name}, {paid}</Txt>
       </View>
-      <Txt size={16}>{formatRupees(entry.amount)}</Txt>
+      <Txt size={16}>{back ? '+' : ''}{formatRupees(entry.amount)}</Txt>
     </Tap>
   );
 }

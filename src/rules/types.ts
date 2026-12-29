@@ -20,10 +20,10 @@ export type Account = {
 export type Label = 'need' | 'want' | 'savings';
 
 /**
- * Every entry is exactly one of three things. A withdrawal is a transfer, not a spend,
- * so the same money is never counted twice.
+ * Every entry is exactly one of four things. A withdrawal is a transfer, not a spend,
+ * so the same money is never counted twice. A refund is someone paying back their share.
  */
-export type EntryType = 'spend' | 'income' | 'transfer';
+export type EntryType = 'spend' | 'refund' | 'income' | 'transfer';
 
 export type Entry = {
   id: string;
@@ -33,7 +33,7 @@ export type Entry = {
   accountId: string;
   /** Only for transfers. */
   toAccountId: string | null;
-  /** Only for spends. */
+  /** Only for spends and refunds. */
   categoryId: string | null;
   label: Label | null;
   name: string;
@@ -41,6 +41,8 @@ export type Entry = {
   source: 'manual' | 'import' | 'fix';
   /** The bill this spend paid. */
   billId: string | null;
+  /** The payment in the bank's statement that this is, if it's been matched to one. */
+  importRef: string | null;
 };
 
 export type Category = {
@@ -52,3 +54,7 @@ export type Category = {
   isFixed: boolean;
   position: number;
 };
+
+/** What an entry adds to spending. A friend paying you back takes some off. */
+export const spending = (e: Pick<Entry, 'type' | 'amount'>): Paise => (e.type === 'spend' ? e.amount : e.type === 'refund' ? -e.amount : 0);
+export const isSpending = (e: Pick<Entry, 'type'>) => e.type === 'spend' || e.type === 'refund';

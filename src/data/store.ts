@@ -2,6 +2,7 @@ import { balanceOf } from '../rules/balances';
 import { nextDue, type Bill, type Every } from '../rules/bills';
 import { DEFAULT_CATEGORIES, UNLOGGED } from '../rules/categories';
 import type { Day, Range } from '../rules/dates';
+import type { ImportItem, Payee } from '../rules/import';
 import type { Paise } from '../rules/money';
 import type { Account, Category, Entry, Label } from '../rules/types';
 import { BACKUP_FORMAT, TABLES, type Backup, type Row, type TableName } from './backup';
@@ -55,7 +56,7 @@ type CategoryRow = { id: string; name: string; icon: string; label: Label; is_fi
 type EntryRow = {
   id: string; type: Entry['type']; amount: number; day: string; account_id: string; to_account_id: string | null;
   category_id: string | null; label: Label | null; name: string; source: Entry['source'];
-  bill_id: string | null; bill_due: string | null;
+  bill_id: string | null; bill_due: string | null; import_ref: string | null;
 };
 type BillRow = { id: string; name: string; amount: number; amount_changes: number; category_id: string; account_id: string; every: Every; due: string; anchor: number };
 
@@ -63,7 +64,7 @@ const toAccount = (r: AccountRow): Account => ({ id: r.id, name: r.name, kind: r
 const toCategory = (r: CategoryRow): Category => ({ id: r.id, name: r.name, icon: r.icon, label: r.label, isFixed: !!r.is_fixed, position: r.position });
 const toEntry = (r: EntryRow): Entry => ({
   id: r.id, type: r.type, amount: r.amount, day: r.day, accountId: r.account_id, toAccountId: r.to_account_id,
-  categoryId: r.category_id, label: r.label, name: r.name, source: r.source, billId: r.bill_id,
+  categoryId: r.category_id, label: r.label, name: r.name, source: r.source, billId: r.bill_id, importRef: r.import_ref,
 });
 const toBill = (r: BillRow): Bill => ({
   id: r.id, name: r.name, amount: r.amount, amountChanges: !!r.amount_changes, categoryId: r.category_id, accountId: r.account_id, every: r.every, due: r.due, anchor: r.anchor,
@@ -105,15 +106,15 @@ export class Store {
 
   async backup(today: Day): Promise<Backup> {
     const read = (table: TableName) => this.db.getAllAsync<Row>(`SELECT ${Object.keys(TABLES[table]).join(', ')} FROM ${table}`, []);
-    return { app: 'expense-tracker', format: BACKUP_FORMAT, madeOn: today, accounts: await read('accounts'), categories: await read('categories'), bills: await read('bills'), entries: await read('entries'), settings: await read('settings') };
+    return { app: 'expense-tracker', format: BACKUP_FORMAT, madeOn: today, accounts: await read('accounts'), categories: await read('categories'), bills: await read('bills'), entries: await read('entries'), payees: await read('payees'), left_out: await read('left_out'), settings: await read('settings') };
   }
 
   /** Replaces everything in the app. If any row is refused, the database goes back to how it was. */
   async restore(backup: Backup): Promise<void> {
     const { appLock, askedToNotify } = await this.settings();
     await this.db.withTransactionAsync(async () => {
-      for (const table of ['entries', 'bills', 'categories', 'accounts', 'settings'] as const) await this.db.runAsync(`DELETE FROM ${table}`, []);
-      for (const table of ['accounts', 'categories', 'bills', 'entries', 'settings'] as const) {
+      for (const table of ['left_out', 'payees', 'entries', 'bills', 'categories', 'accounts', 'settings'] as const) await this.db.runAsync(`DELETE FROM ${table}`, []);
+      for (const table of ['accounts', 'categories', 'bills', 'entries', 'payees', 'left_out', 'settings'] as const) {
         const columns = Object.keys(TABLES[table]);
         const sql = `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`;
         for (const row of backup[table]) await this.db.runAsync(sql, columns.map((c) => row[c]));
@@ -237,13 +238,13 @@ export class Store {
     return this.insertEntry({ type: 'transfer', amount: t.amount, day: t.day, accountId: t.fromId, toAccountId: t.toId, categoryId: null, label: null, name: t.name?.trim() ?? '', source: t.source ?? 'manual' });
   }
 
-  private async insertEntry(e: Omit<Entry, 'id' | 'billId'>, bill?: Bill): Promise<string> {
+  private async insertEntry(e: Omit<Entry, 'id' | 'billId' | 'importRef'>, bill?: Bill, from?: { ref: string; importId: string }): Promise<string> {
     const id = this.newId();
     const now = this.now();
     await this.db.runAsync(
-      `INSERT INTO entries (id, type, amount, day, account_id, to_account_id, category_id, label, name, source, created_at, updated_at, bill_id, bill_due)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, e.type, e.amount, e.day, e.accountId, e.toAccountId, e.categoryId, e.label, e.name, e.source, now, now, bill?.id ?? null, bill?.due ?? null],
+      `INSERT INTO entries (id, type, amount, day, account_id, to_account_id, category_id, label, name, source, created_at, updated_at, bill_id, bill_due, import_ref, import_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, e.type, e.amount, e.day, e.accountId, e.toAccountId, e.categoryId, e.label, e.name, e.source, now, now, bill?.id ?? null, bill?.due ?? null, from?.ref ?? null, from?.importId ?? null],
     );
     return id;
   }
@@ -258,11 +259,13 @@ export class Store {
 
   /** Marked as deleted rather than erased, so Undo works and sync can pass the deletion on. */
   async deleteEntry(id: string): Promise<void> {
-    await this.db.withTransactionAsync(async () => {
-      const payment = await this.latestPayment(id);
-      if (payment) await this.setDue(payment.bill, payment.entry.bill_due!);
-      await this.db.runAsync('UPDATE entries SET deleted_at = ?, updated_at = ? WHERE id = ?', [this.now(), this.now(), id]);
-    });
+    await this.db.withTransactionAsync(() => this.markDeleted(id));
+  }
+
+  private async markDeleted(id: string): Promise<void> {
+    const payment = await this.latestPayment(id);
+    if (payment) await this.setDue(payment.bill, payment.entry.bill_due!);
+    await this.db.runAsync('UPDATE entries SET deleted_at = ?, updated_at = ? WHERE id = ?', [this.now(), this.now(), id]);
   }
 
   async undoDelete(id: string): Promise<void> {
@@ -343,7 +346,69 @@ export class Store {
     return bill && !newer ? { bill, entry } : null;
   }
 
-  /** Newest first. Searching or filtering shows spends only. */
+  // Statement imports
+
+  async payees(): Promise<Payee[]> {
+    const rows = await this.db.getAllAsync<{ key: string; choice: string }>('SELECT key, choice FROM payees ORDER BY updated_at DESC', []);
+    return rows.map((r) => ({ key: r.key, choice: JSON.parse(r.choice) }));
+  }
+
+  /** Payments you chose to leave out of the app. */
+  async leftOut(accountId: string): Promise<string[]> {
+    return (await this.db.getAllAsync<{ ref: string }>('SELECT ref FROM left_out WHERE account_id = ?', [accountId])).map((r) => r.ref);
+  }
+
+  /** Saves everything that's decided, or nothing at all. Returns an id that undoes the whole import. */
+  async saveImport(accountId: string, items: ImportItem[], remember: Payee[]): Promise<string> {
+    const importId = this.newId();
+    await this.db.withTransactionAsync(async () => {
+      for (const p of remember) {
+        await this.db.runAsync('INSERT INTO payees (key, choice, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET choice = excluded.choice, updated_at = excluded.updated_at', [p.key, JSON.stringify(p.choice), this.now()]);
+      }
+      const labels = new Map((await this.categories()).map((c) => [c.id, c.label]));
+      for (const { row, name, status, match, choice } of items) {
+        const from = { ref: row.ref, importId };
+        const base = { amount: row.amount, day: row.day, accountId, toAccountId: null, categoryId: null, label: null, name, source: 'import' as const };
+        if (status === 'same' && match) {
+          await this.db.runAsync('UPDATE entries SET import_ref = ?, updated_at = ? WHERE id = ?', [row.ref, this.now(), match.id]);
+        } else if (status !== 'new' || !choice) {
+          continue;
+        } else if (choice.kind === 'skip') {
+          await this.db.runAsync('INSERT OR REPLACE INTO left_out (account_id, ref, import_id, updated_at) VALUES (?, ?, ?, ?)', [accountId, row.ref, importId, this.now()]);
+        } else if (choice.kind === 'income') {
+          await this.insertEntry({ ...base, type: 'income' }, undefined, from);
+        } else if (choice.kind === 'transfer') {
+          const [out, into] = row.direction === 'out' ? [accountId, choice.accountId] : [choice.accountId, accountId];
+          await this.insertEntry({ ...base, type: 'transfer', accountId: out, toAccountId: into }, undefined, from);
+        } else if (choice.kind === 'bill') {
+          const bill = (await this.bills()).find((b) => b.id === choice.billId);
+          if (!bill) throw new Error('That bill no longer exists.');
+          await this.insertEntry({ ...base, type: 'spend', categoryId: bill.categoryId, label: labels.get(bill.categoryId) ?? 'need', name: bill.name }, bill, from);
+          if (bill.amountChanges) await this.db.runAsync('UPDATE bills SET amount = ? WHERE id = ?', [row.amount, bill.id]);
+          await this.setDue(bill, nextDue(bill, row.day));
+        } else {
+          await this.insertEntry({ ...base, type: choice.kind, categoryId: choice.categoryId, label: choice.label }, undefined, from);
+        }
+      }
+    });
+    return importId;
+  }
+
+  /** Newest first, so a bill paid twice goes back to its first due date. */
+  async undoImport(importId: string): Promise<void> {
+    await this.db.withTransactionAsync(async () => {
+      const rows = await this.db.getAllAsync<{ id: string }>('SELECT id FROM entries WHERE import_id = ? AND deleted_at IS NULL ORDER BY rowid DESC', [importId]);
+      for (const { id } of rows) await this.markDeleted(id);
+      await this.db.runAsync('DELETE FROM left_out WHERE import_id = ?', [importId]);
+    });
+  }
+
+  /** Corrects the starting balance, when the statement shows it was entered wrong. */
+  async shiftOpening(accountId: string, by: Paise, today: Day): Promise<void> {
+    await this.db.runAsync('UPDATE accounts SET opening = opening + ?, checked_on = ?, updated_at = ? WHERE id = ?', [by, today, this.now(), accountId]);
+  }
+
+  /** Newest first. Searching or filtering shows spends and what was paid back. */
   async entries(filter: EntryFilter = {}): Promise<Entry[]> {
     const where = ['e.deleted_at IS NULL'];
     const params: Param[] = [];
@@ -352,7 +417,7 @@ export class Store {
       params.push(...values);
     };
     const search = filter.search?.trim();
-    if (search || filter.categoryId || filter.accountKind || filter.label) add("e.type = 'spend'");
+    if (search || filter.categoryId || filter.accountKind || filter.label) add("e.type IN ('spend', 'refund')");
     if (search) {
       const like = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
       const digits = search.replace(/[₹,\s]/g, '');

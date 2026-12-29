@@ -1,6 +1,6 @@
 import { addDays, inRange, monthOf, type Day } from './dates';
 import type { Paise } from './money';
-import type { Category, Entry } from './types';
+import { isSpending, spending, type Category, type Entry } from './types';
 import { everydaySpends } from './week';
 
 /** 28 and 84 days are how most phone recharges run. */
@@ -51,12 +51,12 @@ export const dueSoon = (bills: Bill[], today: Day) => bills.filter((b) => b.due 
 
 /** Spending on each day of this week and this month, for the home screen widget. */
 export function spentByDay(entries: Entry[], categories: Category[], from: Day): { everyday: Record<Day, Paise>; bills: Record<Day, Paise> } {
-  const recent = entries.filter((e) => e.type === 'spend' && e.day >= from);
+  const recent = entries.filter((e) => isSpending(e) && e.day >= from);
   const everyday = new Set(everydaySpends(recent, categories));
   const days = { everyday: {} as Record<Day, Paise>, bills: {} as Record<Day, Paise> };
   for (const e of recent) {
     const list = everyday.has(e) ? days.everyday : days.bills;
-    list[e.day] = (list[e.day] ?? 0) + e.amount;
+    list[e.day] = (list[e.day] ?? 0) + spending(e);
   }
   return days;
 }

@@ -40,7 +40,7 @@ export const icici: Account = { ...wallet, id: 'i', name: 'ICICI', kind: 'bank' 
 export const idfc: Account = { ...icici, id: 's', name: 'IDFC FIRST', isSavings: true };
 
 let n = 0;
-const base = { toAccountId: null, categoryId: null, label: null, name: '', source: 'manual' as const, billId: null };
+const base = { toAccountId: null, categoryId: null, label: null, name: '', source: 'manual' as const, billId: null, importRef: null };
 export const spend = (day: string, rupees: number, categoryId = 'food', extra: Partial<Entry> = {}): Entry => ({ ...base, id: `e${++n}`, type: 'spend', amount: rs(rupees), day, accountId: 'w', categoryId, label: 'need', ...extra });
 export const income = (day: string, rupees: number, extra: Partial<Entry> = {}): Entry => ({ ...base, id: `e${++n}`, type: 'income', amount: rs(rupees), day, accountId: 'i', ...extra });
 export const transfer = (day: string, rupees: number, from: string, to: string): Entry => ({ ...base, id: `e${++n}`, type: 'transfer', amount: rs(rupees), day, accountId: from, toAccountId: to });

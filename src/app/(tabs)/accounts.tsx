@@ -65,6 +65,15 @@ export default function Accounts() {
             <Txt size={13} color={theme.muted} numberOfLines={1}>{bills.length ? `${bills[0].name}: ${dueText(bills[0].due, today)}` : 'Reminders, and one tap to log them'}</Txt>
           </View>
         </Tap>
+        {banks.length > 0 && (
+          <Tap onPress={() => router.push('/import')} style={[styles.bills, { backgroundColor: theme.surface }]}>
+            <Icon name="statement" color={theme.gold} />
+            <View style={{ flex: 1 }}>
+              <Txt>Import a statement</Txt>
+              <Txt size={13} color={theme.muted} numberOfLines={1}>Adds only what’s missing from Wallet</Txt>
+            </View>
+          </Tap>
+        )}
         <Tap onPress={() => setSheet({ kind: 'add' })} style={[styles.add, { borderColor: theme.border }]}><Txt color={theme.gold}>Add an account</Txt></Tap>
       </ScrollView>
       <AccountSheet sheet={sheet} onClose={() => setSheet(null)} />

@@ -2,7 +2,7 @@
  * A backup is one readable JSON file with every row in the database. Restoring checks all of it
  * before touching anything on the phone.
  */
-export const BACKUP_FORMAT = 3;
+export const BACKUP_FORMAT = 4;
 
 type Kind = 'text' | 'text?' | 'number' | 'number?';
 export type Row = Record<string, string | number | null>;
@@ -17,8 +17,10 @@ export const TABLES = {
   },
   entries: {
     id: 'text', type: 'text', amount: 'number', day: 'text', account_id: 'text', to_account_id: 'text?', category_id: 'text?', label: 'text?',
-    name: 'text', source: 'text', created_at: 'number', updated_at: 'number', deleted_at: 'number?', bill_id: 'text?', bill_due: 'text?',
+    name: 'text', source: 'text', created_at: 'number', updated_at: 'number', deleted_at: 'number?', bill_id: 'text?', bill_due: 'text?', import_ref: 'text?', import_id: 'text?',
   },
+  payees: { key: 'text', choice: 'text', updated_at: 'number' },
+  left_out: { account_id: 'text', ref: 'text', import_id: 'text', updated_at: 'number' },
   settings: { key: 'text', value: 'text', updated_at: 'number' },
 } satisfies Record<string, Record<string, Kind>>;
 
@@ -45,8 +47,9 @@ export function readBackup(text: string): Backup {
 
   const tables = {} as Record<TableName, Row[]>;
   for (const name of Object.keys(TABLES) as TableName[]) {
-    // Bills were added in format 2.
-    const rows = name === 'bills' && data.format === 1 ? [] : data[name];
+    // Bills were added in format 2, statement imports in format 4.
+    const isNewer = (name === 'bills' && data.format < 2) || ((name === 'payees' || name === 'left_out') && data.format < 4);
+    const rows = isNewer ? [] : data[name];
     if (!Array.isArray(rows)) throw broken;
     tables[name] = rows.map((row) => {
       if (!row || typeof row !== 'object') throw broken;
@@ -61,6 +64,7 @@ export function readBackup(text: string): Backup {
   }
   try {
     for (const row of tables.settings) JSON.parse(row.value as string);
+    for (const row of tables.payees) JSON.parse(row.choice as string);
   } catch {
     throw broken;
   }

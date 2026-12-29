@@ -87,7 +87,7 @@ export function WeekInsights() {
             return (
               <View key={day} style={styles.barColumn} accessible accessibilityLabel={future ? `${weekdayName(day)}, ${whole(value)} to spend` : `${weekdayName(day)}, ${whole(cash)} in cash, ${whole(spent - cash)} by UPI`}>
                 {(value > 0 || !future) && day >= status.firstDay && <Txt size={12} color={future ? theme.muted : theme.text} numberOfLines={1} maxFontSizeMultiplier={1}>{Math.round(value / 100).toLocaleString('en-IN')}</Txt>}
-                {future || !spent ? (
+                {future || spent <= 0 ? (
                   <View style={[{ width: '100%', height: Math.max(value ? 4 : 2, (value / top) * 100), borderRadius: Math.min(6, 2 + (value / top) * 20) }, !future ? { backgroundColor: theme.line } : value > 0 && { borderWidth: 1.5, borderStyle: 'dashed', borderColor: theme.border }]} />
                 ) : (
                   <View style={{ width: '100%', gap: 2 }}>

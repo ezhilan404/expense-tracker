@@ -16,5 +16,8 @@ export function dayLabel(day: Day, today: Day): string {
   return year === today.slice(0, 4) ? text : `${text} ${year}`;
 }
 
+/** 3 Jan */
+export const shortDay = (day: Day) => `${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
+
 export const LABELS: Record<Label, string> = { need: 'Need', want: 'Want', savings: 'Savings' };
 export const NEXT_LABEL: Record<Label, Label> = { need: 'want', want: 'savings', savings: 'need' };

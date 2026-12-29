@@ -1,6 +1,6 @@
 import { addDays, daysLeft, inRange, weekOf, type Day, type Range } from './dates';
 import type { Paise } from './money';
-import type { Account, Category, Entry } from './types';
+import { isSpending, spending, type Account, type Category, type Entry } from './types';
 
 /**
  * Everyday spending is what the weekly limit is about: food, travel, fun and so on, in cash or by UPI.
@@ -8,7 +8,7 @@ import type { Account, Category, Entry } from './types';
  */
 export function everydaySpends(entries: Entry[], categories: Category[]): Entry[] {
   const fixed = new Set(categories.filter((c) => c.isFixed).map((c) => c.id));
-  return entries.filter((e) => e.type === 'spend' && e.billId === null && !fixed.has(e.categoryId ?? ''));
+  return entries.filter((e) => isSpending(e) && e.billId === null && !fixed.has(e.categoryId ?? ''));
 }
 
 export type WeekStatus = {
@@ -51,8 +51,8 @@ export function weekStatus(input: {
   const { today, entries, accounts, categories, weeklyLimit, startedOn } = input;
   const week = weekOf(today);
   const cash = new Set(accounts.filter((a) => a.kind === 'cash').map((a) => a.id));
-  const total = (list: Entry[]) => list.reduce((sum, e) => sum + e.amount, 0);
-  const all = entries.filter((e) => e.type === 'spend' && inRange(e.day, week));
+  const total = (list: Entry[]) => list.reduce((sum, e) => sum + spending(e), 0);
+  const all = entries.filter((e) => isSpending(e) && inRange(e.day, week));
   const spends = everydaySpends(all, categories);
 
   const days = Array.from({ length: 7 }, (_, i) => {

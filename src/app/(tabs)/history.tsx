@@ -3,7 +3,7 @@ import { SectionList, StyleSheet, TextInput, View } from 'react-native';
 
 import type { EntryFilter } from '../../data/store';
 import { formatRupees } from '../../rules/money';
-import type { Entry } from '../../rules/types';
+import { spending, type Entry } from '../../rules/types';
 import { useApp } from '../../state/app-data';
 import { EntryRow } from '../../ui/entry-row';
 import { Icon } from '../../ui/icons';
@@ -14,7 +14,7 @@ import { fixed } from '../../ui/theme';
 
 type FilterKey = 'categoryId' | 'accountKind' | 'label';
 
-const spent = (list: Entry[]) => list.reduce((sum, e) => (e.type === 'spend' ? sum + e.amount : sum), 0);
+const spent = (list: Entry[]) => list.reduce((sum, e) => sum + spending(e), 0);
 
 export default function History() {
   const { theme, today, store, entries, categories, change, showToast } = useApp();

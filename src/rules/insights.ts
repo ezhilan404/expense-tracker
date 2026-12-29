@@ -1,10 +1,10 @@
 import { stillToPay, type Bill } from './bills';
 import { addDays, daysBetween, inRange, monthOf, weekOf, type Comparison, type Day, type Range } from './dates';
 import type { Paise } from './money';
-import type { Account, Category, Entry, Label } from './types';
+import { isSpending, spending, type Account, type Category, type Entry, type Label } from './types';
 
-const total = (entries: Entry[]) => entries.reduce((sum, e) => sum + e.amount, 0);
-const spendsIn = (entries: Entry[], range: Range) => entries.filter((e) => e.type === 'spend' && inRange(e.day, range));
+const total = (entries: Entry[]) => entries.reduce((sum, e) => sum + spending(e), 0);
+const spendsIn = (entries: Entry[], range: Range) => entries.filter((e) => isSpending(e) && inRange(e.day, range));
 
 export type CategoryChange = {
   categoryId: string;
@@ -22,13 +22,14 @@ export function byCategory(entries: Entry[], { now, before }: Comparison, starte
     for (const e of spendsIn(entries, range)) {
       const id = e.categoryId ?? 'none';
       const row = sums.get(id) ?? { now: 0, before: 0 };
-      row[key] += e.amount;
+      row[key] += spending(e);
       sums.set(id, row);
     }
   };
   add(now, 'now');
   if (canCompare) add(before, 'before');
   return [...sums]
+    .filter(([, s]) => s.now !== 0 || s.before !== 0)
     .map(([categoryId, s]) => ({ categoryId, ...s, change: canCompare ? s.now - s.before : null }))
     .sort((a, b) => b.now - a.now || b.before - a.before);
 }
@@ -49,13 +50,13 @@ export function split(entries: Entry[], accounts: Account[], range: Range): Spli
   const inside = entries.filter((e) => inRange(e.day, range));
   const amounts: Record<Label, Paise> = { need: 0, want: 0, savings: 0 };
   for (const e of inside) {
-    if (e.type === 'spend' && e.label) amounts[e.label] += e.amount;
+    if (e.label) amounts[e.label] += spending(e);
     if (e.type !== 'transfer') continue;
     if (e.toAccountId && savingsAccounts.has(e.toAccountId) && !savingsAccounts.has(e.accountId)) amounts.savings += e.amount;
     if (savingsAccounts.has(e.accountId) && !(e.toAccountId && savingsAccounts.has(e.toAccountId))) amounts.savings -= e.amount;
   }
   // Extra cash found while fixing a balance isn't money that came in.
-  const received = total(inside.filter((e) => e.type === 'income' && e.source !== 'fix'));
+  const received = inside.reduce((sum, e) => (e.type === 'income' && e.source !== 'fix' ? sum + e.amount : sum), 0);
   const percent = (label: Label) => Math.round((amounts[label] / received) * 100);
   return {
     received,
@@ -82,7 +83,7 @@ export function forecast(entries: Entry[], categories: Category[], today: Day, s
   const firstDay = start > month.from ? start : month.from;
   const daysUsed = Math.max(1, daysBetween(firstDay, today) + 1);
   const daysToGo = daysBetween(today, month.to);
-  const perDay = Math.round(total(everyday) / daysUsed);
+  const perDay = Math.max(0, Math.round(total(everyday) / daysUsed));
 
   const known = new Set([...soFar.filter(isFixed), ...bills].map((e) => e.categoryId));
   const lastMonth = spendsIn(entries, monthOf(addDays(month.from, -1)));
@@ -116,7 +117,7 @@ export type Usual = Pick<Entry, 'name' | 'amount' | 'categoryId' | 'accountId' |
 
 /** One-tap shortcuts: the spends logged most often in the last 60 days, at least 3 times each. */
 export function usualSpends(entries: Entry[], today: Day, count = 3): Usual[] {
-  const recent = spendsIn(entries, { from: addDays(today, -59), to: today }).filter((e) => e.source === 'manual' && e.name && e.billId === null);
+  const recent = spendsIn(entries, { from: addDays(today, -59), to: today }).filter((e) => e.type === 'spend' && e.source === 'manual' && e.name && e.billId === null);
   const groups = new Map<string, { entry: Entry; times: number }>();
   for (const e of recent) {
     const key = [e.name.trim().toLowerCase(), e.amount, e.categoryId, e.accountId].join('|');

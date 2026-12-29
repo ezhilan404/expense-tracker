@@ -79,6 +79,49 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE accounts ADD COLUMN opened_on TEXT;
   UPDATE accounts SET opened_on = (SELECT trim(value, '"') FROM settings WHERE key = 'startedOn');
   `,
+  // A friend paying back their share is a refund. SQLite can't change a CHECK, so the table is rebuilt.
+  `
+  CREATE TABLE new_entries (
+    id TEXT PRIMARY KEY,
+    type TEXT NOT NULL CHECK (type IN ('spend', 'refund', 'income', 'transfer')),
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    day TEXT NOT NULL CHECK (day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    account_id TEXT NOT NULL REFERENCES accounts (id),
+    to_account_id TEXT REFERENCES accounts (id),
+    category_id TEXT REFERENCES categories (id),
+    label TEXT CHECK (label IN ('need', 'want', 'savings')),
+    name TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual', 'import', 'fix')),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER,
+    bill_id TEXT REFERENCES bills (id),
+    bill_due TEXT,
+    import_ref TEXT,
+    import_id TEXT,
+    CHECK ((type = 'transfer') = (to_account_id IS NOT NULL)),
+    CHECK (to_account_id IS NULL OR to_account_id <> account_id),
+    CHECK ((type IN ('spend', 'refund')) = (category_id IS NOT NULL)),
+    CHECK ((type IN ('spend', 'refund')) = (label IS NOT NULL))
+  );
+  INSERT INTO new_entries (id, type, amount, day, account_id, to_account_id, category_id, label, name, source, created_at, updated_at, deleted_at, bill_id, bill_due)
+    SELECT id, type, amount, day, account_id, to_account_id, category_id, label, name, source, created_at, updated_at, deleted_at, bill_id, bill_due FROM entries ORDER BY rowid;
+  DROP TABLE entries;
+  ALTER TABLE new_entries RENAME TO entries;
+  CREATE INDEX entries_by_day ON entries (day DESC, created_at DESC) WHERE deleted_at IS NULL;
+  CREATE TABLE payees (
+    key TEXT PRIMARY KEY,
+    choice TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE left_out (
+    account_id TEXT NOT NULL REFERENCES accounts (id),
+    ref TEXT NOT NULL,
+    import_id TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (account_id, ref)
+  );
+  `,
 ];
 
 export async function migrate(db: Db): Promise<void> {
